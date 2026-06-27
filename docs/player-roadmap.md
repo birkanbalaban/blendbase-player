@@ -16,6 +16,7 @@
 - Son gorunum, parca, kuyruk, ilerleme ve caliyor durumunu geri yukleme
 - Oturum geri yukleme ve acilista otomatik devam tercihleri
 - Playlist yeniden adlandirma, aciklama ve surukleyerek parca siralama
+- Ozel/otomatik playlist kapagi ve playlistleri surukleyerek siralama
 - Kuyrukta surukle-birak siralama
 - Kalici favoriler ve gercek calinma gecmisi
 - Media Session ile sistem medya tuslari ve seek kontrolleri
@@ -39,9 +40,8 @@
 
 ## Siradaki urun asamalari
 
-1. Playlist kapagi secme ve playlistleri kendi aralarinda siralama
-2. Gercek hesaplarla Spotify/SoundCloud uc-uca entegrasyon matrisi
-3. Gecerli Developer ID ile imzalama, Apple notarization ve otomatik guncelleme
+1. Gercek hesaplarla Spotify/SoundCloud uc-uca entegrasyon matrisi
+2. Gecerli Developer ID ile imzalama, Apple notarization ve otomatik guncelleme
 
 ## Tamamlanma olcutu
 

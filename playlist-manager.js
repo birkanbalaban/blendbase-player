@@ -74,9 +74,19 @@
       ...playlist,
       name,
       description: String(changes.description || '').trim(),
-      art: String(changes.art || playlist.art || ''),
+      art: Object.prototype.hasOwnProperty.call(changes || {}, 'art') ? String(changes.art || '') : String(playlist.art || ''),
       updatedAt: now
     } : playlist);
+  }
+
+  function movePlaylist(playlists, fromPlaylistId, toPlaylistId) {
+    const from = playlists.findIndex(playlist => playlist.id === fromPlaylistId);
+    const to = playlists.findIndex(playlist => playlist.id === toPlaylistId);
+    if (from < 0 || to < 0 || from === to) return playlists;
+    const next = [...playlists];
+    const [playlist] = next.splice(from, 1);
+    next.splice(to, 0, playlist);
+    return next;
   }
 
   function moveTrack(playlists, playlistId, fromTrackId, toTrackId, now = Date.now()) {
@@ -97,5 +107,5 @@
     return (playlist?.trackIds || []).map(id => byId.get(id)).filter(Boolean);
   }
 
-  return { STORAGE_KEY, load, save, create, remove, addTrack, removeTrack, update, moveTrack, resolveTracks, normalizePlaylist };
+  return { STORAGE_KEY, load, save, create, remove, addTrack, removeTrack, update, moveTrack, movePlaylist, resolveTracks, normalizePlaylist };
 });

@@ -753,7 +753,15 @@
   <div style="background:var(--surface-container);padding:24px;border-radius:12px;width:320px;box-shadow:0 10px 40px rgba(0,0,0,0.7);border:1px solid rgba(255,255,255,0.05);">
     <div id="playlist-modal-title" style="font-size:18px;font-weight:600;margin-bottom:16px;">New Playlist</div>
     <input type="text" id="pl-name-input" placeholder="Playlist name" style="width:100%;padding:12px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);color:white;border-radius:8px;outline:none;margin-bottom:10px;font-family:'Inter',sans-serif;font-size:14px;box-sizing:border-box;">
-    <textarea id="pl-description-input" placeholder="Description (optional)" rows="3" style="width:100%;padding:12px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);color:white;border-radius:8px;outline:none;margin-bottom:20px;font-family:'Inter',sans-serif;font-size:13px;box-sizing:border-box;resize:vertical;"></textarea>
+    <textarea id="pl-description-input" placeholder="Description (optional)" rows="3" style="width:100%;padding:12px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);color:white;border-radius:8px;outline:none;margin-bottom:14px;font-family:'Inter',sans-serif;font-size:13px;box-sizing:border-box;resize:vertical;"></textarea>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+      <div id="pl-cover-preview" style="width:64px;height:64px;flex:0 0 64px;border-radius:8px;overflow:hidden;background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;"><span class="icon" style="color:var(--on-surface-muted);font-size:28px;">queue_music</span></div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-secondary" type="button" onclick="choosePlaylistCover()"><span class="icon icon-sm">image</span> Cover</button>
+        <button class="track-action-btn hidden" id="pl-cover-remove" type="button" title="Remove cover" onclick="removePlaylistCover()"><span class="icon">delete</span></button>
+      </div>
+      <input class="hidden" id="pl-cover-input" type="file" accept="image/*">
+    </div>
     <div style="display:flex;justify-content:flex-end;gap:12px;">
       <button class="btn btn-secondary" onclick="closePlaylistModal()" style="padding:8px 16px;">Cancel</button>
       <button class="btn btn-primary" id="playlist-submit-btn" onclick="submitPlaylistModal()" style="padding:8px 16px;">Create</button>
@@ -900,8 +908,14 @@ function escapeHtml(value) {
 }
 
 function persistPlaylists() {
-  S.myPlaylists = SonicGlassPlaylists.save(localStorage, S.myPlaylists);
-  renderPlaylistSidebar();
+  try {
+    S.myPlaylists = SonicGlassPlaylists.save(localStorage, S.myPlaylists);
+    renderPlaylistSidebar();
+    return true;
+  } catch (_) {
+    showToast('Could not save playlists. Try a smaller cover image.', 'error');
+    return false;
+  }
 }
 
 function isFavorite(trackId) {
@@ -999,6 +1013,8 @@ function createNewPlaylist() {
   document.getElementById('playlist-submit-btn').textContent = 'Create';
   input.value = '';
   document.getElementById('pl-description-input').value = '';
+  S.pendingPlaylistArt = '';
+  renderPlaylistCoverPreview();
   setTimeout(() => input.focus(), 100);
 }
 
@@ -1011,25 +1027,79 @@ function editPlaylist(event, playlistId) {
   document.getElementById('playlist-submit-btn').textContent = 'Save';
   document.getElementById('pl-name-input').value = playlist.name;
   document.getElementById('pl-description-input').value = playlist.description || '';
+  S.pendingPlaylistArt = playlist.art || '';
+  renderPlaylistCoverPreview();
   document.getElementById('playlist-modal').classList.remove('hidden');
   setTimeout(() => document.getElementById('pl-name-input').focus(), 100);
 }
 
 function closePlaylistModal() {
   document.getElementById('playlist-modal').classList.add('hidden');
+  document.getElementById('pl-cover-input').value = '';
 }
+
+function renderPlaylistCoverPreview() {
+  const preview = document.getElementById('pl-cover-preview');
+  const removeButton = document.getElementById('pl-cover-remove');
+  preview.innerHTML = '';
+  if (S.pendingPlaylistArt) {
+    const image = document.createElement('img');
+    image.src = S.pendingPlaylistArt;
+    image.alt = '';
+    image.style.cssText = 'width:100%;height:100%;object-fit:cover;';
+    preview.appendChild(image);
+  } else {
+    preview.innerHTML = '<span class="icon" style="color:var(--on-surface-muted);font-size:28px;">queue_music</span>';
+  }
+  removeButton.classList.toggle('hidden', !S.pendingPlaylistArt);
+}
+
+function choosePlaylistCover() {
+  document.getElementById('pl-cover-input').click();
+}
+
+function removePlaylistCover() {
+  S.pendingPlaylistArt = '';
+  document.getElementById('pl-cover-input').value = '';
+  renderPlaylistCoverPreview();
+}
+
+async function resizePlaylistCover(file) {
+  if (!file?.type?.startsWith('image/')) throw new Error('Choose an image file');
+  if (file.size > 20 * 1024 * 1024) throw new Error('Cover image must be smaller than 20 MB');
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.82);
+}
+
+document.getElementById('pl-cover-input').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    S.pendingPlaylistArt = await resizePlaylistCover(file);
+    renderPlaylistCoverPreview();
+  } catch (error) {
+    event.target.value = '';
+    showToast(error.message || 'Could not use that cover', 'error');
+  }
+});
 
 function submitPlaylistModal() {
   const name = document.getElementById('pl-name-input').value.trim();
   const description = document.getElementById('pl-description-input').value.trim();
   if (name) {
     if (S.editingPlaylistId) {
-      S.myPlaylists = SonicGlassPlaylists.update(S.myPlaylists, S.editingPlaylistId, { name, description });
+      S.myPlaylists = SonicGlassPlaylists.update(S.myPlaylists, S.editingPlaylistId, { name, description, art: S.pendingPlaylistArt });
     } else {
       const result = SonicGlassPlaylists.create(S.myPlaylists, name);
-      S.myPlaylists = SonicGlassPlaylists.update(result.playlists, result.playlist.id, { name, description });
+      S.myPlaylists = SonicGlassPlaylists.update(result.playlists, result.playlist.id, { name, description, art: S.pendingPlaylistArt });
     }
-    persistPlaylists();
+    if (!persistPlaylists()) return;
     if (S.view === 'playlists') renderPlaylists(); else renderLibrary();
     showToast(S.editingPlaylistId ? 'Playlist updated' : 'Playlist created: ' + name, 'playlist_add_check');
   }
@@ -1064,7 +1134,34 @@ function renderMyPlaylists() {
   filteredPlaylists.forEach(pl => {
     const div = document.createElement('div');
     div.className = 'album-card';
-    div.innerHTML = `<div style="width:100%;aspect-ratio:1;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;border-radius:8px;margin-bottom:12px;position:relative;"><span class="icon" style="font-size:48px;color:var(--on-surface-muted);">queue_music</span><div style="position:absolute;right:8px;top:8px;display:flex;gap:4px;"><button class="track-action-btn" title="Edit playlist" onclick="editPlaylist(event,'${pl.id}')"><span class="icon">edit</span></button><button class="track-action-btn" title="Delete playlist" onclick="deletePlaylist(event,'${pl.id}')"><span class="icon">delete</span></button></div></div><div class="album-title">${escapeHtml(pl.name)}</div><div class="album-artist">${pl.trackIds.length} tracks${pl.description ? ' · ' + escapeHtml(pl.description) : ''}</div>`;
+    const firstTrack = pl.trackIds.map(id => S.tracks.find(track => track.id === id)).find(Boolean);
+    const art = pl.art || firstTrack?.art || '';
+    div.innerHTML = `<div class="playlist-card-art" style="width:100%;aspect-ratio:1;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;border-radius:8px;margin-bottom:12px;position:relative;overflow:hidden;"><div style="position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:1;"><button class="track-action-btn playlist-edit-btn" title="Edit playlist"><span class="icon">edit</span></button><button class="track-action-btn playlist-delete-btn" title="Delete playlist"><span class="icon">delete</span></button></div></div><div class="album-title">${escapeHtml(pl.name)}</div><div class="album-artist">${pl.trackIds.length} tracks${pl.description ? ' · ' + escapeHtml(pl.description) : ''}</div>`;
+    const artContainer = div.querySelector('.playlist-card-art');
+    const addFallbackArt = () => artContainer.insertAdjacentHTML('afterbegin', '<span class="icon" style="font-size:48px;color:var(--on-surface-muted);">queue_music</span>');
+    if (art) {
+      const image = document.createElement('img');
+      image.src = art;
+      image.alt = '';
+      image.style.cssText = 'width:100%;height:100%;object-fit:cover;';
+      image.addEventListener('error', () => { image.remove(); addFallbackArt(); });
+      artContainer.prepend(image);
+    } else {
+      addFallbackArt();
+    }
+    div.querySelector('.playlist-edit-btn').addEventListener('click', event => editPlaylist(event, pl.id));
+    div.querySelector('.playlist-delete-btn').addEventListener('click', event => deletePlaylist(event, pl.id));
+    div.draggable = !query;
+    div.addEventListener('dragstart', event => event.dataTransfer.setData('application/x-sonicglass-playlist', pl.id));
+    div.addEventListener('dragover', event => { if (!query) event.preventDefault(); });
+    div.addEventListener('drop', event => {
+      if (query) return;
+      event.preventDefault();
+      const fromId = event.dataTransfer.getData('application/x-sonicglass-playlist');
+      S.myPlaylists = SonicGlassPlaylists.movePlaylist(S.myPlaylists, fromId, pl.id);
+      persistPlaylists();
+      renderMyPlaylists();
+    });
     div.onclick = () => { 
       openPlaylist(pl.id);
     };

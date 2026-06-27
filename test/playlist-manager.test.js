@@ -23,3 +23,14 @@ test('updates playlist metadata and reorders tracks', () => {
   assert.equal(updated[0].description, 'Late session');
   assert.deepEqual(Playlists.moveTrack(updated, 'p1', 'c', 'a', 21)[0].trackIds, ['c', 'a', 'b']);
 });
+
+test('clears playlist art and reorders the playlist collection', () => {
+  const first = { id: 'p1', name: 'First', description: '', art: 'data:image/jpeg;base64,old', trackIds: [], createdAt: 1, updatedAt: 1 };
+  const second = { id: 'p2', name: 'Second', description: '', art: '', trackIds: [], createdAt: 2, updatedAt: 2 };
+  const third = { id: 'p3', name: 'Third', description: '', art: '', trackIds: [], createdAt: 3, updatedAt: 3 };
+  const updated = Playlists.update([first, second, third], 'p1', { name: 'First', description: '', art: '' }, 10);
+
+  assert.equal(updated[0].art, '');
+  assert.deepEqual(Playlists.movePlaylist(updated, 'p3', 'p1').map(playlist => playlist.id), ['p3', 'p1', 'p2']);
+  assert.strictEqual(Playlists.movePlaylist(updated, 'missing', 'p1'), updated);
+});
