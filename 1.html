@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-border {
+            border-top: 1px solid rgba(255, 255, 255, 0.15);
+            border-left: 1px solid rgba(255, 255, 255, 0.05);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .album-aura {
+            box-shadow: 0 0 60px 10px rgba(188, 42, 49, 0.4);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        .active-row-glow {
+            background: rgba(181, 36, 45, 0.15);
+            box-shadow: inset 0 0 12px rgba(255, 179, 175, 0.1);
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "outline-variant": "#5a403f",
+                        "on-tertiary": "#522300",
+                        "on-tertiary-container": "#ffdac5",
+                        "inverse-surface": "#e1e2e7",
+                        "primary": "#ffb3af",
+                        "on-surface": "#e1e2e7",
+                        "on-primary": "#68000e",
+                        "background": "#111417",
+                        "surface-container": "#1d2023",
+                        "surface-glass": "rgba(30, 33, 37, 0.72)",
+                        "tertiary": "#ffb68a",
+                        "on-primary-container": "#ffd8d5",
+                        "border-glass": "rgba(255, 255, 255, 0.12)",
+                        "primary-container": "#bc2a31",
+                        "on-surface-variant": "#e2bebc",
+                        "surface-container-lowest": "#0b0e11",
+                        "secondary": "#96ccff"
+                    },
+                    "fontFamily": {
+                        "headline-lg": ["Hanken Grotesk"],
+                        "body-md": ["Inter"],
+                        "headline-md": ["Hanken Grotesk"],
+                        "label-md": ["Inter"],
+                        "label-sm": ["Inter"]
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-background text-on-surface font-body-md selection:bg-primary/30 overflow-hidden h-screen w-screen">
+<!-- Background Animation Layer -->
+
+<div class="relative z-10 flex h-full w-full">
+<!-- SideNavBar (Predicted Component) -->
+<aside class="fixed left-0 top-0 h-full w-[260px] bg-surface-glass backdrop-blur-[30px] border-r border-border-glass shadow-2xl flex flex-col py-8 px-6 z-20">
+<div class="mb-10">
+<h1 class="font-headline-md text-[24px] font-bold text-on-surface leading-tight">Audiophile Pro</h1>
+<p class="font-label-sm text-on-surface-variant opacity-60">Premium Member</p>
+</div>
+<nav class="flex-1 space-y-2">
+<div class="text-primary font-bold border-r-2 border-primary flex items-center gap-3 py-2 px-3 bg-white/5 rounded-l-lg -mr-6">
+<span class="material-symbols-outlined">library_music</span>
+<span class="font-body-md">Library</span>
+</div>
+<div class="text-on-surface-variant hover:bg-white/10 transition-colors flex items-center gap-3 py-2 px-3 rounded-lg cursor-pointer">
+<span class="material-symbols-outlined">playlist_play</span>
+<span class="font-body-md">Playlists</span>
+</div>
+<div class="text-on-surface-variant hover:bg-white/10 transition-colors flex items-center gap-3 py-2 px-3 rounded-lg cursor-pointer">
+<span class="material-symbols-outlined">radio</span>
+<span class="font-body-md">Radio</span>
+</div>
+<div class="text-on-surface-variant hover:bg-white/10 transition-colors flex items-center gap-3 py-2 px-3 rounded-lg cursor-pointer">
+<span class="material-symbols-outlined">devices</span>
+<span class="font-body-md">Devices</span>
+</div>
+</nav>
+<div class="mt-auto space-y-6">
+<button class="w-full py-3 px-4 bg-primary-container text-on-primary-container font-label-md rounded-xl glass-border hover:brightness-110 transition-all active:scale-95 duration-150">
+                    Upgrade to Lossless
+                </button>
+<div class="space-y-2">
+<div class="text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-3 py-1 cursor-pointer">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span class="font-label-md">Settings</span>
+</div>
+<div class="text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-3 py-1 cursor-pointer">
+<span class="material-symbols-outlined text-[20px]">help_outline</span>
+<span class="font-label-md">Support</span>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="ml-[260px] flex-1 flex flex-col h-full overflow-hidden">
+<!-- TopAppBar (Predicted Component) -->
+<header class="h-[64px] flex justify-between items-center px-8 bg-surface-glass backdrop-blur-[30px] border-b border-border-glass sticky top-0 z-10">
+<div class="flex items-center gap-8">
+<h2 class="font-headline-md text-[20px] text-on-surface font-bold">Sonic Glass</h2>
+<nav class="flex gap-6">
+<a class="font-label-md text-on-surface-variant hover:text-on-surface transition-opacity opacity-80 hover:opacity-100" href="#">Explore</a>
+<a class="font-label-md text-primary font-bold border-b-2 border-primary pb-2" href="#">Recently Added</a>
+</nav>
+</div>
+<div class="flex items-center gap-6">
+<div class="relative group">
+<span class="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-[18px]">search</span>
+<input class="bg-surface-container-low border border-border-glass rounded-full py-1.5 pl-10 pr-4 text-label-md focus:outline-none focus:ring-1 focus:ring-primary w-64 transition-all" placeholder="Search library..." type="text"/>
+</div>
+<div class="flex items-center gap-4 text-on-surface-variant">
+<span class="material-symbols-outlined cursor-pointer hover:text-on-surface transition-colors">notifications</span>
+<span class="material-symbols-outlined cursor-pointer hover:text-on-surface transition-colors" style="font-variation-settings: 'FILL' 1;">account_circle</span>
+</div>
+</div>
+</header>
+<!-- Scrollable Content -->
+<div class="flex-1 flex overflow-hidden">
+<!-- Library Table Section -->
+<section class="flex-1 p-8 overflow-y-auto custom-scrollbar">
+<div class="mb-8 flex justify-between items-end">
+<div>
+<h3 class="font-headline-lg text-[32px] mb-1">Library</h3>
+<p class="text-on-surface-variant font-body-md">2,482 high-fidelity tracks</p>
+</div>
+<div class="flex gap-3">
+<button class="bg-white/5 hover:bg-white/10 glass-border px-4 py-2 rounded-lg flex items-center gap-2 transition-all">
+<span class="material-symbols-outlined text-[20px]">sort</span>
+<span class="font-label-md">Sort</span>
+</button>
+<button class="bg-primary text-on-primary font-bold px-6 py-2 rounded-lg flex items-center gap-2 hover:brightness-110 transition-all shadow-lg">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+<span class="font-label-md">Play All</span>
+</button>
+</div>
+</div>
+<!-- Library Table -->
+<div class="w-full bg-surface-glass backdrop-blur-[10px] rounded-2xl glass-border overflow-hidden">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="text-on-surface-variant font-label-sm border-b border-border-glass uppercase tracking-wider">
+<th class="py-4 px-6 font-semibold">#</th>
+<th class="py-4 px-6 font-semibold">Title</th>
+<th class="py-4 px-6 font-semibold">Artist</th>
+<th class="py-4 px-6 font-semibold">Album</th>
+<th class="py-4 px-6 font-semibold text-center">Key</th>
+<th class="py-4 px-6 font-semibold text-right">Duration</th>
+</tr>
+</thead>
+<tbody class="font-body-md text-on-surface">
+<tr class="hover:bg-white/5 transition-colors cursor-pointer group">
+<td class="py-4 px-6 opacity-40">01</td>
+<td class="py-4 px-6 font-medium">Celestial Synthesis</td>
+<td class="py-4 px-6 text-on-surface-variant">Lumina Flux</td>
+<td class="py-4 px-6 text-on-surface-variant">Prism Horizons</td>
+<td class="py-4 px-6 text-center"><span class="bg-secondary/20 text-secondary text-[11px] px-2 py-0.5 rounded border border-secondary/30">8A</span></td>
+<td class="py-4 px-6 text-right opacity-60">4:22</td>
+</tr>
+<tr class="active-row-glow transition-all cursor-pointer group border-l-4 border-primary">
+<td class="py-4 px-6"><span class="material-symbols-outlined text-primary text-[18px]" style="font-variation-settings: 'FILL' 1;">equalizer</span></td>
+<td class="py-4 px-6 font-bold text-primary">Neon Velvet Shadows</td>
+<td class="py-4 px-6 text-on-surface">Digital Ghost</td>
+<td class="py-4 px-6 text-on-surface">Analog Dreams</td>
+<td class="py-4 px-6 text-center"><span class="bg-primary/20 text-primary text-[11px] px-2 py-0.5 rounded border border-primary/30">12B</span></td>
+<td class="py-4 px-6 text-right font-medium">3:45</td>
+</tr>
+<tr class="hover:bg-white/5 transition-colors cursor-pointer group">
+<td class="py-4 px-6 opacity-40">03</td>
+<td class="py-4 px-6 font-medium">Kinetic Equilibrium</td>
+<td class="py-4 px-6 text-on-surface-variant">Frequency Drift</td>
+<td class="py-4 px-6 text-on-surface-variant">Oscillation</td>
+<td class="py-4 px-6 text-center"><span class="bg-secondary/20 text-secondary text-[11px] px-2 py-0.5 rounded border border-secondary/30">5A</span></td>
+<td class="py-4 px-6 text-right opacity-60">5:12</td>
+</tr>
+<tr class="hover:bg-white/5 transition-colors cursor-pointer group">
+<td class="py-4 px-6 opacity-40">04</td>
+<td class="py-4 px-6 font-medium">Subatomic Resonance</td>
+<td class="py-4 px-6 text-on-surface-variant">Deep Pulse</td>
+<td class="py-4 px-6 text-on-surface-variant">Void Theory</td>
+<td class="py-4 px-6 text-center"><span class="bg-secondary/20 text-secondary text-[11px] px-2 py-0.5 rounded border border-secondary/30">1A</span></td>
+<td class="py-4 px-6 text-right opacity-60">6:30</td>
+</tr>
+<tr class="hover:bg-white/5 transition-colors cursor-pointer group">
+<td class="py-4 px-6 opacity-40">05</td>
+<td class="py-4 px-6 font-medium">Liquid Architecture</td>
+<td class="py-4 px-6 text-on-surface-variant">Aura Sculpt</td>
+<td class="py-4 px-6 text-on-surface-variant">Flow State</td>
+<td class="py-4 px-6 text-center"><span class="bg-secondary/20 text-secondary text-[11px] px-2 py-0.5 rounded border border-secondary/30">10B</span></td>
+<td class="py-4 px-6 text-right opacity-60">3:58</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- Now Playing Section (Right Panel) -->
+<section class="w-[380px] h-full bg-surface-glass backdrop-blur-[20px] border-l border-border-glass p-8 flex flex-col gap-8 overflow-y-auto custom-scrollbar">
+<div class="flex justify-between items-center">
+<h4 class="font-headline-md text-on-surface">Now Playing</h4>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-on-surface">more_vert</span>
+</div>
+<!-- Album Art with Aura -->
+<div class="relative mx-auto w-full aspect-square max-w-[280px]">
+<div class="absolute inset-0 album-aura rounded-2xl animate-pulse"></div>
+<img class="relative z-10 w-full h-full object-cover rounded-2xl shadow-2xl glass-border" data-alt="A highly detailed cinematic 3D render of a futuristic music album cover. The art features vibrant neon red and electric blue flowing energy strands spiraling into a core of pure crystalline light. Dark, sleek matte surfaces reflect the glow, set in a minimal, high-tech void. The lighting is dramatic and moody, reflecting a premium dark-mode aesthetic with glass-like translucency." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAZ1NBoQw4evejllevJYvCcrRkCKXBPXm0AwdEKoDb0BjGWOCIrmIa3soTdpuzewqfADDX-WJ30m_tSGoXI_V_kGnUCkkSgMixYTQqxvM-zPl5PasFn8Z-BCyvZs30F_cHpGtd60I2fTyKk42IOYLTyaPdcVMMO5a7xxQe8acwDgWCMoxNlcVLIA1YUrFl1NNN_okNd1Dk9o8sd-TbhXGJdBhKMsc9cl6lflynDjvjNqy9Ayr_pBTzrwoPAlNeG-T67-jZOFeOwiYc6"/>
+</div>
+<div class="text-center">
+<h5 class="font-headline-md text-primary text-[22px] mb-1">Neon Velvet Shadows</h5>
+<p class="text-on-surface-variant font-body-lg">Digital Ghost</p>
+</div>
+<!-- Audio Features UI -->
+<div class="space-y-6 pt-4 border-t border-border-glass">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-on-surface-variant">Auto Crossfade</span>
+<div class="w-12 h-6 bg-primary rounded-full relative cursor-pointer shadow-inner">
+<div class="absolute right-1 top-1 w-4 h-4 bg-on-primary rounded-full shadow-md"></div>
+</div>
+</div>
+<div class="space-y-3">
+<div class="flex justify-between text-[12px] font-label-sm text-on-surface-variant opacity-60">
+<span>CROSSFADE DURATION</span>
+<span>10000ms</span>
+</div>
+<div class="relative h-1 w-full bg-white/10 rounded-full">
+<div class="absolute top-0 left-0 h-full w-[70%] bg-primary rounded-full"></div>
+<div class="absolute top-1/2 -translate-y-1/2 left-[70%] w-3 h-3 bg-white rounded-full shadow-lg cursor-grab active:cursor-grabbing hover:scale-125 transition-transform"></div>
+</div>
+</div>
+<button class="w-full py-2 bg-white/5 hover:bg-white/10 glass-border rounded-xl font-label-md text-on-surface transition-all flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-[18px]">sync_alt</span>
+                            Manual Crossfade
+                        </button>
+<div class="flex items-center justify-between">
+<span class="font-label-md text-on-surface-variant">Fade on Pause/Resume</span>
+<div class="w-12 h-6 bg-primary rounded-full relative cursor-pointer shadow-inner">
+<div class="absolute right-1 top-1 w-4 h-4 bg-on-primary rounded-full shadow-md"></div>
+</div>
+</div>
+<div class="space-y-3">
+<div class="flex justify-between text-[12px] font-label-sm text-on-surface-variant opacity-60">
+<span>FADE DURATION</span>
+<span>550ms</span>
+</div>
+<div class="relative h-1 w-full bg-white/10 rounded-full">
+<div class="absolute top-0 left-0 h-full w-[40%] bg-secondary rounded-full"></div>
+<div class="absolute top-1/2 -translate-y-1/2 left-[40%] w-3 h-3 bg-white rounded-full shadow-lg cursor-grab active:cursor-grabbing hover:scale-125 transition-transform"></div>
+</div>
+</div>
+</div>
+</section>
+</div>
+<!-- Player Bar Controls (Fixed Bottom) -->
+<footer class="h-[88px] bg-surface-glass backdrop-blur-[40px] border-t border-border-glass px-8 flex items-center justify-between z-30">
+<!-- Track Small Info -->
+<div class="flex items-center gap-4 w-[260px]">
+<div class="w-12 h-12 rounded-lg bg-cover bg-center glass-border" data-alt="A macro close-up of high-end audio equipment featuring brushed aluminum and subtle glowing LED status indicators. The aesthetic is industrial yet elegant, with deep shadows and sharp, precise edges. Professional studio environment lighting." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAiGQozImB4VEzqhUUTpETGCfIQsamKRjZZ_PrsswWpxLkjCFw0B4a6n5JooLPfauDu8lQyNhjHqiNscvUtQC63jOkzwQ8qJsDKjZP7FrnCKOnEjhP7XbLnA-6_I-UCqX_lnzGV__Bja_PA4iApX4yun8GNdXEpx1-r3onAPcYRyhnU7fdcjI16j1u6AXcJkDnyFtUtdNZtKNdHfV_owEo0AD6q-6MkJKn6soWuLv1y1QDJ9w0TthgZ5fZPy0T4ZKUxk2t8B06uRB4o')"></div>
+<div>
+<div class="font-label-md font-bold truncate">Neon Velvet Shadows</div>
+<div class="text-[12px] text-on-surface-variant truncate">Digital Ghost</div>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-primary transition-colors text-[20px]">favorite</span>
+</div>
+<!-- Main Controls -->
+<div class="flex flex-col items-center gap-2 flex-1 max-w-[600px]">
+<div class="flex items-center gap-8">
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-on-surface transition-colors">shuffle</span>
+<span class="material-symbols-outlined text-on-surface cursor-pointer text-[28px] hover:scale-110 transition-transform">skip_previous</span>
+<div class="w-12 h-12 bg-on-surface text-background rounded-full flex items-center justify-center cursor-pointer hover:scale-105 transition-all shadow-xl">
+<span class="material-symbols-outlined text-[32px]" style="font-variation-settings: 'FILL' 1;">pause</span>
+</div>
+<span class="material-symbols-outlined text-on-surface cursor-pointer text-[28px] hover:scale-110 transition-transform">skip_next</span>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-on-surface transition-colors">repeat</span>
+</div>
+<div class="flex items-center gap-3 w-full">
+<span class="text-[11px] font-label-sm text-on-surface-variant opacity-60">1:45</span>
+<div class="relative h-1 w-full bg-white/10 rounded-full cursor-pointer group">
+<div class="absolute top-0 left-0 h-full w-[45%] bg-primary rounded-full transition-all"></div>
+<div class="absolute top-1/2 -translate-y-1/2 left-[45%] w-3 h-3 bg-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
+</div>
+<span class="text-[11px] font-label-sm text-on-surface-variant opacity-60">3:45</span>
+</div>
+</div>
+<!-- Secondary Controls -->
+<div class="flex items-center justify-end gap-6 w-[260px]">
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-on-surface">mic_external_on</span>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-on-surface">queue_music</span>
+<div class="flex items-center gap-2 w-32">
+<span class="material-symbols-outlined text-on-surface-variant text-[20px]">volume_up</span>
+<div class="relative h-1 w-full bg-white/10 rounded-full">
+<div class="absolute top-0 left-0 h-full w-[75%] bg-on-surface/50 rounded-full"></div>
+</div>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-on-surface">open_in_full</span>
+</div>
+</footer>
+</main>
+</div>
+<!-- Micro-interaction Script -->
+<script>
+        document.querySelectorAll('.material-symbols-outlined').forEach(icon => {
+            icon.addEventListener('mousedown', () => {
+                icon.style.transform = 'scale(0.9)';
+            });
+            icon.addEventListener('mouseup', () => {
+                icon.style.transform = icon.closest('.w-12.h-12') ? 'scale(1.05)' : 'scale(1.1)';
+            });
+            icon.addEventListener('mouseleave', () => {
+                icon.style.transform = '';
+            });
+        });
+
+        // Simple reactive volume bar simulation
+        const sliders = document.querySelectorAll('.relative.h-1.w-full');
+        sliders.forEach(slider => {
+            slider.addEventListener('click', (e) => {
+                const rect = slider.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const percentage = Math.min(Math.max(0, (x / rect.width) * 100), 100);
+                const fill = slider.querySelector('.bg-primary, .bg-secondary, .bg-on-surface\\/50');
+                const thumb = slider.querySelector('.rounded-full.bg-white');
+                if (fill) fill.style.width = percentage + '%';
+                if (thumb) thumb.style.left = percentage + '%';
+            });
+        });
+    </script>
+</body></html>

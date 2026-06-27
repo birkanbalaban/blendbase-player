@@ -1,0 +1,25 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Playlists = require('../playlist-manager');
+
+test('creates, adds, deduplicates and removes tracks', () => {
+  const created = Playlists.create([], 'Warm Up', 10);
+  let state = Playlists.addTrack(created.playlists, created.playlist.id, 't1', 11);
+  state = Playlists.addTrack(state.playlists, created.playlist.id, 't1', 12);
+  assert.deepEqual(state.playlists[0].trackIds, ['t1']);
+  assert.deepEqual(Playlists.removeTrack(state.playlists, created.playlist.id, 't1', 13)[0].trackIds, []);
+});
+
+test('loads legacy object tracks and survives invalid storage', () => {
+  const storage = { getItem: () => JSON.stringify([{ id:'p1', name:'Set', tracks:[{id:'a'}, {id:'a'}, {id:'b'}] }]) };
+  assert.deepEqual(Playlists.load(storage)[0].trackIds, ['a', 'b']);
+  assert.deepEqual(Playlists.load({ getItem: () => '{bad' }), []);
+});
+
+test('updates playlist metadata and reorders tracks', () => {
+  const playlist = { id: 'p1', name: 'Old', description: '', art: '', trackIds: ['a', 'b', 'c'], createdAt: 1, updatedAt: 1 };
+  const updated = Playlists.update([playlist], 'p1', { name: 'Night Set', description: 'Late session' }, 20);
+  assert.equal(updated[0].name, 'Night Set');
+  assert.equal(updated[0].description, 'Late session');
+  assert.deepEqual(Playlists.moveTrack(updated, 'p1', 'c', 'a', 21)[0].trackIds, ['c', 'a', 'b']);
+});

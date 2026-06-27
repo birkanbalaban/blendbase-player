@@ -1,0 +1,52 @@
+{
+  "name": "sonicglass",
+  "version": "1.0.0",
+  "description": "SonicGlass Premium Music Player",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "check": "npm test && npm audit --omit=dev && node scripts/verify-app.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "author": "SonicGlass",
+  "license": "ISC",
+  "build": {
+    "appId": "com.sonicglass.player",
+    "productName": "SonicGlass",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "index.html",
+      "callback.html",
+      "main.js",
+      "preload.js",
+      "*.js",
+      "package.json",
+      "node_modules/jsmediatags/dist/jsmediatags.min.js",
+      "node_modules/browser-id3-writer/dist/browser-id3-writer.mjs"
+    ],
+    "mac": {
+      "category": "public.app-category.music",
+      "icon": "build/icon.icns",
+      "target": ["dmg", "zip"],
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "title": "SonicGlass ${version}",
+      "artifactName": "SonicGlass-${version}-${arch}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "41.7.1",
+    "electron-builder": "^26.15.3"
+  },
+  "dependencies": {
+    "browser-id3-writer": "^6.3.1",
+    "jsmediatags": "^3.9.7"
+  }
+}
