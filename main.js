@@ -2,6 +2,10 @@ const { app, BrowserWindow, ipcMain, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
+const { createAuthCallbackHandler } = require('./auth-callback-server');
+
+let mainWindow = null;
+let authCallbackServer = null;
 
 function secureStorePath() {
   return path.join(app.getPath('userData'), 'secure-store.json');
@@ -56,19 +60,14 @@ function registerSecureStore() {
 
 function startAuthCallbackServer() {
   const callback = fs.readFileSync(path.join(__dirname, 'callback.html'));
-  const server = http.createServer((request, response) => {
-    if (request.url?.startsWith('/callback')) {
-      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      response.end(callback);
-    } else { response.writeHead(404); response.end('Not found'); }
-  });
+  const server = http.createServer(createAuthCallbackHandler(callback));
   server.on('error', error => console.error('[auth] callback server:', error.message));
   server.listen(8888, '127.0.0.1');
   return server;
 }
 
 function createWindow () {
-  const mainWindow = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
     titleBarStyle: 'hiddenInset', // frameless but keeps traffic lights
@@ -88,19 +87,41 @@ function createWindow () {
   mainWindow.webContents.on('did-fail-load', (_event, code, description) => {
     console.error(`[renderer] load failed (${code}): ${description}`);
   });
+  mainWindow.on('closed', () => { mainWindow = null; });
 
   mainWindow.loadFile('index.html');
 }
 
-app.whenReady().then(() => {
-  registerSecureStore();
-  startAuthCallbackServer();
-  createWindow();
+function focusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
 
-  app.on('activate', function () {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', focusMainWindow);
+
+  app.whenReady().then(() => {
+    registerSecureStore();
+    authCallbackServer = startAuthCallbackServer();
+    createWindow();
+
+    app.on('activate', function () {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      else focusMainWindow();
+    });
   });
-});
+
+  app.on('will-quit', () => {
+    if (authCallbackServer?.listening) authCallbackServer.close();
+    authCallbackServer = null;
+  });
+}
 
 app.on('window-all-closed', function () {
   if (process.platform !== 'darwin') app.quit();
