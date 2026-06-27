@@ -23,3 +23,12 @@ test('permission helper only requests permission when explicitly allowed', async
   assert.equal(await Library.getPermission(handle, true), 'granted');
   assert.equal(requested, 1);
 });
+
+test('skips unreadable entries without aborting the directory scan', async () => {
+  const root = directory([
+    ['broken.mp3', { kind: 'file', getFile: async () => { throw new Error('permission lost'); } }],
+    ['ok.wav', { kind: 'file', getFile: async () => ({ name: 'ok.wav' }) }]
+  ]);
+  const files = await Library.collectAudioFiles(root);
+  assert.deepEqual(files.map(entry => entry.path), ['ok.wav']);
+});

@@ -54,8 +54,12 @@
     const entries = [];
     for await (const [name, handle] of directoryHandle.entries()) {
       const path = prefix ? `${prefix}/${name}` : name;
-      if (handle.kind === 'directory') entries.push(...await collectAudioFiles(handle, path));
-      else if (handle.kind === 'file' && AUDIO_PATTERN.test(name)) entries.push({ file: await handle.getFile(), handle, path });
+      try {
+        if (handle.kind === 'directory') entries.push(...await collectAudioFiles(handle, path));
+        else if (handle.kind === 'file' && AUDIO_PATTERN.test(name)) entries.push({ file: await handle.getFile(), handle, path });
+      } catch (_) {
+        // A single unreadable entry must not abort the rest of the library scan.
+      }
     }
     return entries.sort((a, b) => a.path.localeCompare(b.path));
   }
