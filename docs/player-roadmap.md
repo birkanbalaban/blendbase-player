@@ -17,6 +17,7 @@
 - Oturum geri yukleme ve acilista otomatik devam tercihleri
 - Playlist yeniden adlandirma, aciklama ve surukleyerek parca siralama
 - Ozel/otomatik playlist kapagi ve playlistleri surukleyerek siralama
+- Tokenlari haric tutan tasinabilir playlist, gecmis, metadata ve ayar yedegi
 - Kuyrukta surukle-birak siralama
 - Kalici favoriler ve gercek calinma gecmisi
 - Media Session ile sistem medya tuslari ve seek kontrolleri

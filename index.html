@@ -596,6 +596,18 @@
         <div class="setting-row"><div><div class="setting-name">Background Visualizer</div><div class="setting-desc">WebGL animated shader background</div></div><button class="toggle on" id="viz-toggle" onclick="toggleViz(this)"><div class="toggle-knob"></div></button></div>
         <div class="setting-row"><div><div class="setting-name">Album Aura Glow</div><div class="setting-desc">Colored glow around album art</div></div><button class="toggle on" onclick="toggleSetting('aura_glow', this)"><div class="toggle-knob"></div></button></div>
       </div>
+
+      <div class="settings-section">
+        <div class="settings-title">Data &amp; Backup</div>
+        <div class="setting-row">
+          <div><div class="setting-name">Portable Backup</div><div class="setting-desc">Playlists, favorites, history, metadata and preferences. Account tokens and audio files stay on this Mac.</div></div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-secondary" onclick="importPortableBackup()"><span class="icon icon-sm">upload</span> Import</button>
+            <button class="btn btn-primary" onclick="exportPortableBackup()"><span class="icon icon-sm">download</span> Export</button>
+          </div>
+          <input class="hidden" id="portable-backup-input" type="file" accept="application/json,.json">
+        </div>
+      </div>
     </div>
 
   </div><!-- /content -->
@@ -811,6 +823,7 @@
 <script src="oauth-token-manager.js"></script>
 <script src="network-utils.js"></script>
 <script src="request-gate.js"></script>
+<script src="data-backup.js"></script>
 <script src="node_modules/jsmediatags/dist/jsmediatags.min.js"></script>
 <script>
 // ================================================================
@@ -2283,6 +2296,47 @@ function showToast(msg, icon = 'check_circle') {
   clearTimeout(toastT);
   toastT = setTimeout(() => el.classList.remove('show'), 2400);
 }
+
+function exportPortableBackup() {
+  try {
+    persistSession();
+    const contents = SonicGlassDataBackup.serialize(localStorage);
+    const blobUrl = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = `SonicGlass-data-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    showToast('Portable backup exported', 'download_done');
+  } catch (error) {
+    console.error('Backup export failed:', error);
+    showToast('Could not export backup', 'error');
+  }
+}
+
+function importPortableBackup() {
+  const input = document.getElementById('portable-backup-input');
+  input.value = '';
+  input.click();
+}
+
+document.getElementById('portable-backup-input').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > SonicGlassDataBackup.MAX_BYTES) throw new Error('Backup file is too large');
+    const backup = SonicGlassDataBackup.parse(await file.text());
+    if (!confirm('Replace portable SonicGlass data with this backup? Account connections and local audio files will stay unchanged.')) return;
+    SonicGlassDataBackup.restore(localStorage, backup);
+    showToast('Backup restored. Reloading…', 'restore');
+    setTimeout(() => window.location.reload(), 500);
+  } catch (error) {
+    console.error('Backup import failed:', error);
+    showToast(error.message || 'Could not import backup', 'error');
+  } finally {
+    event.target.value = '';
+  }
+});
 
 // ================================================================
 //  SETTINGS

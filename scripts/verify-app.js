@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, '..');
 const required = [
   'index.html', 'callback.html', 'main.js', 'preload.js',
   'auth-callback-server.js',
+  'data-backup.js',
   'playlist-manager.js', 'queue-manager.js', 'audio-analyzer.js',
   'audio-analyzer-worker.js', 'local-library-store.js', 'settings-manager.js',
   'library-state.js', 'track-metadata.js', 'oauth-token-manager.js', 'network-utils.js', 'request-gate.js'
