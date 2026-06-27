@@ -29,7 +29,7 @@
 - Yazma izni olan MP3 dosyalarina kapak/BPM/key korunarak ID3v2.3 geri yazma
 - Spotify PKCE refresh token, 401 retry ve rate-limit hata yonetimi
 - SoundCloud OAuth 2.1 PKCE, tek kullanimlik refresh token rotasyonu ve yetkili stream cozumu
-- Isletim sistemi anahtarligi ile sifreli token/client-secret kasasi
+- Isletim sistemi anahtarligi, atomik kalicilik ve bozuk dosya toparlamali sifreli token/client-secret kasasi
 - Uygulama icinde calisan localhost OAuth callback sunucusu ve state/origin dogrulamasi
 - Sanatci detay sayfasi ve sanatci baglaminda sirali oynatma
 - Ayri fullscreen Now Playing deneyimi ve always-on-top mini player penceresi

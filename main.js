@@ -3,38 +3,27 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const { createAuthCallbackHandler } = require('./auth-callback-server');
+const { createSecureStore } = require('./secure-store');
 
 let mainWindow = null;
 let authCallbackServer = null;
 
-function secureStorePath() {
-  return path.join(app.getPath('userData'), 'secure-store.json');
-}
-
-function readSecureStore() {
-  try { return JSON.parse(fs.readFileSync(secureStorePath(), 'utf8')); }
-  catch (_) { return {}; }
-}
-
 function registerSecureStore() {
+  const store = createSecureStore(path.join(app.getPath('userData'), 'secure-store.json'));
   ipcMain.handle('secure-store:get', (_event, key) => {
-    const encrypted = readSecureStore()[key];
+    const encrypted = store.get(key);
     if (!encrypted || !safeStorage.isEncryptionAvailable()) return null;
     try { return safeStorage.decryptString(Buffer.from(encrypted, 'base64')); }
     catch (_) { return null; }
   });
   ipcMain.handle('secure-store:set', (_event, key, value) => {
     if (!safeStorage.isEncryptionAvailable()) return false;
-    const store = readSecureStore();
-    store[key] = safeStorage.encryptString(String(value)).toString('base64');
-    fs.writeFileSync(secureStorePath(), JSON.stringify(store), { mode: 0o600 });
-    return true;
+    try { return store.set(key, safeStorage.encryptString(String(value)).toString('base64')); }
+    catch (error) { console.error('[secure-store] write failed:', error.message); return false; }
   });
   ipcMain.handle('secure-store:remove', (_event, key) => {
-    const store = readSecureStore();
-    delete store[key];
-    fs.writeFileSync(secureStorePath(), JSON.stringify(store), { mode: 0o600 });
-    return true;
+    try { return store.remove(key); }
+    catch (error) { console.error('[secure-store] remove failed:', error.message); return false; }
   });
   const normalBounds = new Map();
   ipcMain.handle('window:set-mini', (event, enabled) => {
