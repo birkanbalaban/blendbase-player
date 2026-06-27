@@ -4,10 +4,11 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const required = [
-  'index.html', 'callback.html', 'main.js', 'preload.js',
+  'index.html', 'callback.html', 'main.js', 'preload.js', 'empty-preload.js',
   'auth-callback-server.js',
   'data-backup.js',
   'secure-store.js',
+  'navigation-policy.js',
   'playlist-manager.js', 'queue-manager.js', 'audio-analyzer.js',
   'audio-analyzer-worker.js', 'local-library-store.js', 'settings-manager.js',
   'library-state.js', 'track-metadata.js', 'oauth-token-manager.js', 'network-utils.js', 'request-gate.js'
@@ -35,6 +36,13 @@ const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 if (!main.includes('contextIsolation: true')) failures.push('contextIsolation must remain enabled');
 if (!main.includes('nodeIntegration: false')) failures.push('nodeIntegration must remain disabled');
 if (!main.includes("server.listen(8888, '127.0.0.1')")) failures.push('OAuth callback server binding is missing');
+if (!main.includes('setWindowOpenHandler')) failures.push('Popup navigation policy is missing');
+if (!main.includes("preload: path.join(__dirname, 'empty-preload.js')")) failures.push('OAuth popups must use the empty preload');
+
+const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+for (const directive of ["default-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
+  if (!indexHtml.includes(directive)) failures.push(`Main CSP is missing: ${directive}`);
+}
 
 if (failures.length) {
   console.error(failures.join('\n'));

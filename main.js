@@ -2,8 +2,10 @@ const { app, BrowserWindow, ipcMain, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
+const { pathToFileURL } = require('url');
 const { createAuthCallbackHandler } = require('./auth-callback-server');
 const { createSecureStore } = require('./secure-store');
+const { isAllowedAuthPopup, isAllowedAuthNavigation } = require('./navigation-policy');
 
 let mainWindow = null;
 let authCallbackServer = null;
@@ -56,6 +58,7 @@ function startAuthCallbackServer() {
 }
 
 function createWindow () {
+  const appEntryUrl = pathToFileURL(path.join(__dirname, 'index.html')).href;
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -75,6 +78,29 @@ function createWindow () {
   });
   mainWindow.webContents.on('did-fail-load', (_event, code, description) => {
     console.error(`[renderer] load failed (${code}): ${description}`);
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url !== appEntryUrl) event.preventDefault();
+  });
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => isAllowedAuthPopup(url) ? {
+    action: 'allow',
+    overrideBrowserWindowOptions: {
+      show: true,
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        preload: path.join(__dirname, 'empty-preload.js')
+      }
+    }
+  } : { action: 'deny' });
+  mainWindow.webContents.on('did-create-window', childWindow => {
+    childWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    const guardNavigation = (event, url) => {
+      if (!isAllowedAuthNavigation(url)) event.preventDefault();
+    };
+    childWindow.webContents.on('will-navigate', guardNavigation);
+    childWindow.webContents.on('will-redirect', guardNavigation);
   });
   mainWindow.on('closed', () => { mainWindow = null; });
 

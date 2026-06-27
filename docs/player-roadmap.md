@@ -30,6 +30,7 @@
 - Spotify PKCE refresh token, 401 retry ve rate-limit hata yonetimi
 - SoundCloud OAuth 2.1 PKCE, tek kullanimlik refresh token rotasyonu ve yetkili stream cozumu
 - Isletim sistemi anahtarligi, atomik kalicilik ve bozuk dosya toparlamali sifreli token/client-secret kasasi
+- Siki CSP, ana pencere navigasyon kilidi ve preload'suz sandbox OAuth popup izolasyonu
 - Uygulama icinde calisan localhost OAuth callback sunucusu ve state/origin dogrulamasi
 - Sanatci detay sayfasi ve sanatci baglaminda sirali oynatma
 - Ayri fullscreen Now Playing deneyimi ve always-on-top mini player penceresi

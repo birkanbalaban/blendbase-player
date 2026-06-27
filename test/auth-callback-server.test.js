@@ -24,6 +24,7 @@ test('serves callback HTML with no-store headers and rejects other paths', async
     assert.equal(success.status, 200);
     assert.equal(success.headers.get('cache-control'), 'no-store');
     assert.equal(success.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(success.headers.get('content-security-policy'), /frame-ancestors 'none'/);
     assert.equal(await success.text(), '<h1>Connected</h1>');
 
     const missing = await fetch(`http://127.0.0.1:${port}/callback-extra`);
