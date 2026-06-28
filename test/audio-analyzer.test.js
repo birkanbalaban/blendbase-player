@@ -20,20 +20,20 @@ test('estimates loudness and bounded normalization gain', () => {
   assert.ok(result.gainDb >= -12 && result.gainDb <= 12);
 });
 
-test('builds a timeline mood bar whose colors follow frequency bands', () => {
+test('builds a Clementine-style Bark spectrum mood bar', () => {
   const rate = 16000;
   const low = Float32Array.from({ length: rate }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 120 * i / rate));
   const high = Float32Array.from({ length: rate }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 3500 * i / rate));
   const source = new Float32Array(rate * 2);
   source.set(low, 0);
   source.set(high, rate);
-  const windows = Analyzer.sampleMoodWindows(source, 2, 4096);
-  const mood = Analyzer.estimateMoodBar(windows, rate, 4096);
+  const windows = Analyzer.sampleMoodWindows(source, 20, 256, rate);
+  const mood = Analyzer.estimateMoodBar(windows, rate, 256);
 
-  assert.equal(mood.length, 2);
-  assert.ok(mood[0][0] > mood[0][2], 'low-frequency segment should be red dominant');
-  assert.ok(mood[1][2] > mood[1][0], 'high-frequency segment should be blue dominant');
-  assert.ok(mood.flat().every(value => Number.isInteger(value) && value >= 18 && value <= 255));
+  assert.equal(mood.length, 1000);
+  assert.ok(mood[100][0] > mood[100][2], 'low-frequency region should be red dominant');
+  assert.ok(mood[900][2] > mood[100][2], 'high-frequency region should carry more blue energy');
+  assert.ok(mood.flat().every(value => Number.isInteger(value) && value >= 0 && value <= 255));
   const encoded = Analyzer.encodeMoodBar(mood);
   assert.equal(encoded.length, mood.length * 6);
   assert.deepEqual(Analyzer.decodeMoodBar(encoded), mood);

@@ -23,7 +23,7 @@
 - Kalici favoriler ve gercek calinma gecmisi
 - Media Session ile sistem medya tuslari ve seek kontrolleri
 - Web Worker tabanli iptal edilebilir BPM/key/loudness analizi
-- Tum parca zaman cizelgesinden gercek frekans bantli ve cache'lenen mood bar
+- Strawberry/Clementine ile uyumlu 128 FFT bandi, 24 Bark bandi, 100 ms zaman cozunurlugu ve 1000 renk ornegiyle cache'lenen mood bar
 - BPM ve key guven skorlari ile analiz sonuc paneli
 - Olculen gain degerine dayali gercek ses normalizasyonu
 - Kalici ve gercek 1-15 saniye crossfade / 0-2 saniye pause fade ayarlari

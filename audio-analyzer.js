@@ -6,6 +6,7 @@
   const KEY_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
   const MAJOR = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
   const MINOR = [6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+  const BARK_LIMITS = [100, 200, 300, 400, 510, 630, 770, 920, 1080, 1270, 1480, 1720, 2000, 2320, 2700, 3150, 3700, 4400, 5300, 6400, 7700, 9500, 12000, 15500];
 
   function estimateBpmDetails(samples, sampleRate) {
     const hop = Math.max(1, Math.round(sampleRate / 200));
@@ -82,9 +83,9 @@
     return { loudnessDb, peakDb: peak > 0 ? 20 * Math.log10(peak) : -Infinity, gainDb };
   }
 
-  function sampleMoodWindows(samples, segmentCount = 120, windowSize = 2048) {
+  function sampleMoodWindows(samples, segmentCount, windowSize = 256, sampleRate = 44100) {
     if (!samples?.length) return new Float32Array();
-    const segments = Math.max(1, Math.trunc(segmentCount));
+    const segments = Math.max(1, Math.trunc(segmentCount || Math.ceil(samples.length / sampleRate * 10)));
     const size = Math.max(64, Math.trunc(windowSize));
     const output = new Float32Array(segments * size);
     for (let segment = 0; segment < segments; segment++) {
@@ -96,29 +97,95 @@
     return output;
   }
 
-  function estimateMoodBar(windows, sampleRate, windowSize = 2048) {
+  function fftMagnitudes(samples) {
+    const size = samples.length;
+    const real = new Float64Array(size);
+    const imag = new Float64Array(size);
+    for (let i = 0; i < size; i++) real[i] = samples[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / Math.max(1, size - 1)));
+    for (let i = 1, j = 0; i < size; i++) {
+      let bit = size >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        [real[i], real[j]] = [real[j], real[i]];
+        [imag[i], imag[j]] = [imag[j], imag[i]];
+      }
+    }
+    for (let length = 2; length <= size; length <<= 1) {
+      const angle = -2 * Math.PI / length;
+      const wLengthR = Math.cos(angle), wLengthI = Math.sin(angle);
+      for (let start = 0; start < size; start += length) {
+        let wr = 1, wi = 0;
+        for (let offset = 0; offset < length / 2; offset++) {
+          const even = start + offset, odd = even + length / 2;
+          const tr = real[odd] * wr - imag[odd] * wi;
+          const ti = real[odd] * wi + imag[odd] * wr;
+          real[odd] = real[even] - tr;
+          imag[odd] = imag[even] - ti;
+          real[even] += tr;
+          imag[even] += ti;
+          const nextWr = wr * wLengthR - wi * wLengthI;
+          wi = wr * wLengthI + wi * wLengthR;
+          wr = nextWr;
+        }
+      }
+    }
+    return Array.from({ length: size / 2 }, (_, i) => real[i] * real[i] + imag[i] * imag[i]);
+  }
+
+  function normalizeMoodChannel(frames, channel) {
+    const values = frames.map(frame => frame[channel]);
+    let minimum = Math.min(...values), maximum = Math.max(...values);
+    const inner = values.filter(value => value !== minimum && value !== maximum);
+    if (!inner.length) {
+      const delta = maximum - minimum || 1;
+      for (const frame of frames) frame[channel] = Math.max(0, Math.min(1, (frame[channel] - minimum) / delta));
+      return;
+    }
+    const average = inner.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
+    const upper = inner.filter(value => value > average);
+    const lower = inner.filter(value => value <= average);
+    const upperAverage = upper.reduce((sum, value) => sum + value, 0) / Math.max(1, upper.length) || average;
+    const lowerAverage = lower.reduce((sum, value) => sum + value, 0) / Math.max(1, lower.length) || average;
+    const farUpper = inner.filter(value => value > upperAverage);
+    const farLower = inner.filter(value => value < lowerAverage);
+    const farUpperAverage = farUpper.reduce((sum, value) => sum + value, 0) / Math.max(1, farUpper.length) || average;
+    const farLowerAverage = farLower.reduce((sum, value) => sum + value, 0) / Math.max(1, farLower.length) || average;
+    minimum = Math.max(average + (lowerAverage - average) * 2, farLowerAverage);
+    maximum = Math.min(average + (upperAverage - average) * 2, farUpperAverage);
+    const delta = maximum - minimum || 1;
+    for (const frame of frames) frame[channel] = Math.max(0, Math.min(1, (frame[channel] - minimum) / delta));
+  }
+
+  function estimateMoodBar(windows, sampleRate, windowSize = 256, outputWidth = 1000) {
     const size = Math.max(64, Math.trunc(windowSize));
     const count = Math.floor((windows?.length || 0) / size);
     if (!count || !sampleRate) return [];
-    const bands = [[80, 120, 200], [400, 800, 1600], [3000, 3500, 6000]];
-    const values = [];
-    let maxRms = 0;
+    const frames = [];
     for (let segment = 0; segment < count; segment++) {
       const samples = windows.subarray(segment * size, (segment + 1) * size);
-      let sum = 0;
-      for (const sample of samples) sum += sample * sample;
-      const rms = Math.sqrt(sum / samples.length);
-      const energies = bands.map(frequencies => frequencies.reduce((total, frequency) => {
-        if (frequency >= sampleRate / 2) return total;
-        return total + goertzel(samples, sampleRate, frequency) / (samples.length * samples.length);
-      }, 0));
-      maxRms = Math.max(maxRms, rms);
-      values.push({ energies, rms });
+      const magnitudes = fftMagnitudes(samples);
+      const bark = new Array(BARK_LIMITS.length).fill(0);
+      let barkBand = 0;
+      for (let band = 0; band < magnitudes.length; band++) {
+        const frequency = sampleRate / 2 * band / magnitudes.length;
+        while (barkBand < BARK_LIMITS.length - 1 && frequency >= BARK_LIMITS[barkBand]) barkBand++;
+        bark[barkBand] += magnitudes[band];
+      }
+      const rgb = [0, 0, 0];
+      for (let band = 0; band < bark.length; band++) rgb[Math.floor(band * 3 / bark.length)] += bark[band] * bark[band];
+      frames.push(rgb.map(Math.sqrt));
     }
-    return values.map(({ energies, rms }) => {
-      const brightness = maxRms ? Math.sqrt(rms / maxRms) : 0;
-      const total = energies.reduce((sum, value) => sum + value, 0);
-      return energies.map(value => Math.round(18 + 237 * brightness * Math.sqrt(value / Math.max(total, 1e-12))));
+    for (let channel = 0; channel < 3; channel++) normalizeMoodChannel(frames, channel);
+    const width = Math.max(1, Math.trunc(outputWidth));
+    return Array.from({ length: width }, (_, index) => {
+      const start = Math.floor(index * frames.length / width);
+      const end = Math.max(start + 1, Math.floor((index + 1) * frames.length / width));
+      const color = [0, 0, 0];
+      for (let frame = start; frame < Math.min(end, frames.length); frame++) {
+        for (let channel = 0; channel < 3; channel++) color[channel] += frames[frame][channel] * 255;
+      }
+      return color.map(value => Math.round(value / Math.max(1, Math.min(end, frames.length) - start)));
     });
   }
 

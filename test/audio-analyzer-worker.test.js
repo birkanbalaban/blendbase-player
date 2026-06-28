@@ -21,5 +21,5 @@ test('worker protocol returns analysis for transferred samples', () => {
   assert.equal(messages[0].jobId, 7);
   assert.equal(messages[0].error, undefined);
   assert.ok(Number.isFinite(messages[0].result.loudnessDb));
-  assert.equal(messages[0].result.moodBar.length, 4);
+  assert.equal(messages[0].result.moodBar.length, 1000);
 });

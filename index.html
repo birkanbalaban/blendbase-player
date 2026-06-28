@@ -294,7 +294,7 @@
   .prog-time{font-size:11px;color:var(--on-surface-muted);font-variant-numeric:tabular-nums;flex-shrink:0;min-width:30px;}
   .prog-time.end{text-align:right;}
   .prog-track{flex:1;height:12px;background:rgba(255,255,255,0.08);border-radius:3px;cursor:pointer;position:relative;overflow:visible;}
-  .mood-bar{position:absolute;inset:0;border-radius:3px;pointer-events:none;opacity:0.9;background:rgba(255,255,255,0.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08);}
+  .mood-bar{position:absolute;inset:0;width:100%;height:100%;border-radius:3px;pointer-events:none;opacity:0.96;background:rgba(255,255,255,0.06);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.75);}
   .mood-bar.pending{background:repeating-linear-gradient(90deg,rgba(255,255,255,0.05) 0 3px,rgba(255,255,255,0.025) 3px 6px);}
   .prog-fill{position:absolute;left:0;top:0;height:100%;background:rgba(255,255,255,0.2);border-right:1px solid rgba(255,255,255,0.9);border-radius:3px 0 0 3px;pointer-events:none;mix-blend-mode:screen;}
   .prog-thumb{position:absolute;top:50%;transform:translate(-50%,-50%);width:3px;height:18px;background:white;border-radius:2px;box-shadow:0 1px 5px rgba(0,0,0,0.65);opacity:0.9;pointer-events:none;}
@@ -748,7 +748,7 @@
     <div class="progress-row">
       <span class="prog-time" id="cur-time">1:45</span>
       <div class="prog-track" id="prog-track">
-        <div class="mood-bar" id="mood-bar"></div>
+        <canvas class="mood-bar" id="mood-bar"></canvas>
         <div class="prog-fill" id="prog-fill" style="width:46%"></div>
         <div class="prog-thumb" id="prog-thumb" style="left:46%"></div>
       </div>
@@ -1816,7 +1816,7 @@ async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode =
       curAudio.load();
       
       // Analyze BPM if not present
-      if ((!t.bpm || !t.moodBar?.length) && (t.src === 'local' || t.src === 'demo' || t.src === 'sc')) {
+      if ((!t.bpm || t.moodBar?.length !== 1000) && (t.src === 'local' || t.src === 'demo' || t.src === 'sc')) {
         analyzeBPM(srcUrl, S.trackIdx);
       }
       
@@ -3544,8 +3544,8 @@ async function analyzeBPM(url, idx) {
     const start = Math.min(channelData.length, sampleRate * 15);
     const end = Math.min(channelData.length, start + sampleRate * 45);
     const samples = new Float32Array(channelData.subarray(start, end));
-    const moodWindowSize = 2048;
-    const moodSamples = SonicGlassAudioAnalyzer.sampleMoodWindows(channelData, 120, moodWindowSize);
+    const moodWindowSize = 256;
+    const moodSamples = SonicGlassAudioAnalyzer.sampleMoodWindows(channelData, null, moodWindowSize, sampleRate);
     const result = await runAnalysisInWorker(samples, sampleRate, moodSamples, moodWindowSize);
     const track = S.tracks[idx];
     if (!track) return false;
@@ -3634,12 +3634,39 @@ function renderMoodBar(track) {
   const mb = document.getElementById('mood-bar');
   const colors = Array.isArray(track?.moodBar) ? track.moodBar.filter(color => Array.isArray(color) && color.length === 3) : [];
   mb.classList.toggle('pending', !colors.length);
+  const context = mb.getContext('2d');
   if (!colors.length) {
-    mb.style.removeProperty('background');
+    mb.width = 1;
+    mb.height = 1;
     return;
   }
-  const stops = colors.map((color, index) => `rgb(${color.map(value => Math.max(0, Math.min(255, Math.round(value)))).join(',')}) ${colors.length === 1 ? 0 : index / (colors.length - 1) * 100}%`);
-  mb.style.background = `linear-gradient(90deg,${stops.join(',')})`;
+  const width = colors.length;
+  const height = 12;
+  mb.width = width;
+  mb.height = height;
+  const image = context.createImageData(width, height);
+  for (let x = 0; x < width; x++) {
+    const [red, green, blue] = colors[x];
+    const maximum = Math.max(red, green, blue);
+    const minimum = Math.min(red, green, blue);
+    const value = maximum / 255;
+    const saturation = maximum ? (maximum - minimum) / maximum : 0;
+    const channel = [red, green, blue];
+    for (let y = 0; y < height; y++) {
+      const distance = Math.abs((y + 0.5) - height / 2) / (height / 2);
+      const saturationScale = 1 - distance / 2;
+      const valueScale = 1 - distance * distance / 2;
+      const targetValue = 1 - (1 - value) * valueScale;
+      const grey = targetValue * 255;
+      const targetSaturation = saturation * saturationScale;
+      const sourceScale = maximum ? targetValue * 255 / maximum : 0;
+      const offset = grey * (1 - targetSaturation);
+      const pixel = (y * width + x) * 4;
+      for (let c = 0; c < 3; c++) image.data[pixel + c] = Math.round(offset + channel[c] * sourceScale * targetSaturation);
+      image.data[pixel + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
 }
 
 renderPlaylistSidebar();
