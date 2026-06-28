@@ -82,11 +82,71 @@
     return { loudnessDb, peakDb: peak > 0 ? 20 * Math.log10(peak) : -Infinity, gainDb };
   }
 
-  function analyze(samples, sampleRate) {
-    if (!samples?.length || !sampleRate) throw new Error('Audio samples and sample rate are required');
-    const bpm = estimateBpmDetails(samples, sampleRate);
-    return { bpm: bpm.bpm, bpmConfidence: bpm.confidence, key: estimateKey(samples, sampleRate), ...estimateLoudness(samples) };
+  function sampleMoodWindows(samples, segmentCount = 120, windowSize = 2048) {
+    if (!samples?.length) return new Float32Array();
+    const segments = Math.max(1, Math.trunc(segmentCount));
+    const size = Math.max(64, Math.trunc(windowSize));
+    const output = new Float32Array(segments * size);
+    for (let segment = 0; segment < segments; segment++) {
+      const center = Math.floor((segment + 0.5) * samples.length / segments);
+      const start = Math.max(0, Math.min(samples.length - size, center - Math.floor(size / 2)));
+      const source = samples.subarray(start, Math.min(samples.length, start + size));
+      output.set(source, segment * size);
+    }
+    return output;
   }
 
-  return { analyze, estimateBpm, estimateBpmDetails, estimateKey, estimateLoudness };
+  function estimateMoodBar(windows, sampleRate, windowSize = 2048) {
+    const size = Math.max(64, Math.trunc(windowSize));
+    const count = Math.floor((windows?.length || 0) / size);
+    if (!count || !sampleRate) return [];
+    const bands = [[80, 120, 200], [400, 800, 1600], [3000, 3500, 6000]];
+    const values = [];
+    let maxRms = 0;
+    for (let segment = 0; segment < count; segment++) {
+      const samples = windows.subarray(segment * size, (segment + 1) * size);
+      let sum = 0;
+      for (const sample of samples) sum += sample * sample;
+      const rms = Math.sqrt(sum / samples.length);
+      const energies = bands.map(frequencies => frequencies.reduce((total, frequency) => {
+        if (frequency >= sampleRate / 2) return total;
+        return total + goertzel(samples, sampleRate, frequency) / (samples.length * samples.length);
+      }, 0));
+      maxRms = Math.max(maxRms, rms);
+      values.push({ energies, rms });
+    }
+    return values.map(({ energies, rms }) => {
+      const brightness = maxRms ? Math.sqrt(rms / maxRms) : 0;
+      const total = energies.reduce((sum, value) => sum + value, 0);
+      return energies.map(value => Math.round(18 + 237 * brightness * Math.sqrt(value / Math.max(total, 1e-12))));
+    });
+  }
+
+  function encodeMoodBar(colors) {
+    if (!Array.isArray(colors)) return '';
+    return colors.filter(color => Array.isArray(color) && color.length === 3).map(color => color.map(value => {
+      const byte = Math.max(0, Math.min(255, Math.round(Number(value) || 0)));
+      return byte.toString(16).padStart(2, '0');
+    }).join('')).join('');
+  }
+
+  function decodeMoodBar(value) {
+    if (Array.isArray(value)) return value.filter(color => Array.isArray(color) && color.length === 3);
+    if (typeof value !== 'string' || value.length % 6 !== 0 || !/^[0-9a-f]*$/i.test(value)) return [];
+    const colors = [];
+    for (let offset = 0; offset < value.length; offset += 6) {
+      colors.push([0, 2, 4].map(channel => parseInt(value.slice(offset + channel, offset + channel + 2), 16)));
+    }
+    return colors;
+  }
+
+  function analyze(samples, sampleRate, moodWindows, moodWindowSize) {
+    if (!samples?.length || !sampleRate) throw new Error('Audio samples and sample rate are required');
+    const bpm = estimateBpmDetails(samples, sampleRate);
+    const result = { bpm: bpm.bpm, bpmConfidence: bpm.confidence, key: estimateKey(samples, sampleRate), ...estimateLoudness(samples) };
+    if (moodWindows?.length) result.moodBar = estimateMoodBar(moodWindows, sampleRate, moodWindowSize);
+    return result;
+  }
+
+  return { analyze, estimateBpm, estimateBpmDetails, estimateKey, estimateLoudness, sampleMoodWindows, estimateMoodBar, encodeMoodBar, decodeMoodBar };
 });

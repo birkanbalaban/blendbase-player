@@ -10,6 +10,16 @@ test('creates, adds, deduplicates and removes tracks', () => {
   assert.deepEqual(Playlists.removeTrack(state.playlists, created.playlist.id, 't1', 13)[0].trackIds, []);
 });
 
+test('adds multiple dropped tracks while preserving source order', () => {
+  const created = Playlists.create([], 'Drop Target', 10);
+  let state = Playlists.addTrack(created.playlists, created.playlist.id, 'existing', 11);
+  const dropped = Playlists.addTracks(state.playlists, created.playlist.id, ['a', 'existing', 'b', 'a'], 12);
+
+  assert.equal(dropped.added, 2);
+  assert.deepEqual(dropped.playlists[0].trackIds, ['existing', 'a', 'b']);
+  assert.equal(Playlists.addTracks(dropped.playlists, 'missing', ['c'], 13).added, 0);
+});
+
 test('loads legacy object tracks and survives invalid storage', () => {
   const storage = { getItem: () => JSON.stringify([{ id:'p1', name:'Set', tracks:[{id:'a'}, {id:'a'}, {id:'b'}] }]) };
   assert.deepEqual(Playlists.load(storage)[0].trackIds, ['a', 'b']);

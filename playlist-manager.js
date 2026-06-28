@@ -61,6 +61,25 @@
     return { playlists: next, changed };
   }
 
+  function addTracks(playlists, playlistId, trackIds, now = Date.now()) {
+    const additions = normalizeTrackIds(trackIds);
+    let added = 0;
+    const next = playlists.map(playlist => {
+      if (playlist.id !== playlistId) return playlist;
+      const existing = new Set(playlist.trackIds);
+      const unique = [];
+      for (const trackId of additions) {
+        if (existing.has(trackId)) continue;
+        existing.add(trackId);
+        unique.push(trackId);
+      }
+      if (!unique.length) return playlist;
+      added = unique.length;
+      return { ...playlist, trackIds: [...playlist.trackIds, ...unique], updatedAt: now };
+    });
+    return { playlists: next, added };
+  }
+
   function removeTrack(playlists, playlistId, trackId, now = Date.now()) {
     return playlists.map(playlist => playlist.id === playlistId
       ? { ...playlist, trackIds: playlist.trackIds.filter(id => id !== trackId), updatedAt: now }
@@ -107,5 +126,5 @@
     return (playlist?.trackIds || []).map(id => byId.get(id)).filter(Boolean);
   }
 
-  return { STORAGE_KEY, load, save, create, remove, addTrack, removeTrack, update, moveTrack, movePlaylist, resolveTracks, normalizePlaylist };
+  return { STORAGE_KEY, load, save, create, remove, addTrack, addTracks, removeTrack, update, moveTrack, movePlaylist, resolveTracks, normalizePlaylist };
 });

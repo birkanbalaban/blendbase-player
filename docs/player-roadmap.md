@@ -17,14 +17,17 @@
 - Oturum geri yukleme ve acilista otomatik devam tercihleri
 - Playlist yeniden adlandirma, aciklama ve surukleyerek parca siralama
 - Ozel/otomatik playlist kapagi ve playlistleri surukleyerek siralama
+- Library, Local, Queue, album, artist ve servis listelerinden playlistlere surukle-birak aktarim
 - Tokenlari haric tutan tasinabilir playlist, gecmis, metadata ve ayar yedegi
 - Kuyrukta surukle-birak siralama
 - Kalici favoriler ve gercek calinma gecmisi
 - Media Session ile sistem medya tuslari ve seek kontrolleri
 - Web Worker tabanli iptal edilebilir BPM/key/loudness analizi
+- Tum parca zaman cizelgesinden gercek frekans bantli ve cache'lenen mood bar
 - BPM ve key guven skorlari ile analiz sonuc paneli
 - Olculen gain degerine dayali gercek ses normalizasyonu
 - Kalici ve gercek 1-15 saniye crossfade / 0-2 saniye pause fade ayarlari
+- Birbirinden bagimsiz otomatik crossfade ve manuel Next/Previous crossfade modlari
 - Yerel parca metadata duzenleme ve kalici uygulama override'lari
 - Yazma izni olan MP3 dosyalarina kapak/BPM/key korunarak ID3v2.3 geri yazma
 - Spotify PKCE refresh token, 401 retry ve rate-limit hata yonetimi

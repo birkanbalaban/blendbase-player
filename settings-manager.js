@@ -7,6 +7,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const DEFAULTS = Object.freeze({
     crossfadeEnabled: true,
+    manualCrossfadeEnabled: true,
     crossfadeSeconds: 5,
     rememberLastView: true,
     restoreLastTrack: true,
@@ -31,6 +32,7 @@
 
   const STORAGE_KEYS = {
     crossfadeEnabled: 'sg_crossfade_enabled',
+    manualCrossfadeEnabled: 'sg_manual_crossfade_enabled',
     crossfadeSeconds: 'sg_crossfade_seconds',
     rememberLastView: 'sg_remember_last_view',
     restoreLastTrack: 'sg_restore_last_track',
@@ -54,12 +56,14 @@
   }
 
   function toNumber(value, fallback, min, max) {
+    if (value === null || value === undefined || value === '') return fallback;
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) return fallback;
     return Math.min(max, Math.max(min, parsed));
   }
 
   function toInteger(value, fallback, min, max) {
+    if (value === null || value === undefined || value === '') return fallback;
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) return fallback;
     const int = Math.trunc(parsed);
@@ -79,6 +83,7 @@
 
     return {
       crossfadeEnabled: toBoolean(raw.crossfadeEnabled, DEFAULTS.crossfadeEnabled),
+      manualCrossfadeEnabled: toBoolean(raw.manualCrossfadeEnabled, DEFAULTS.manualCrossfadeEnabled),
       crossfadeSeconds: toNumber(raw.crossfadeSeconds, DEFAULTS.crossfadeSeconds, 1, 15),
       rememberLastView: toBoolean(raw.rememberLastView, DEFAULTS.rememberLastView),
       restoreLastTrack,
@@ -104,6 +109,7 @@
     if (!storage?.setItem) return normalized;
 
     storage.setItem(STORAGE_KEYS.crossfadeEnabled, String(normalized.crossfadeEnabled));
+    storage.setItem(STORAGE_KEYS.manualCrossfadeEnabled, String(normalized.manualCrossfadeEnabled));
     storage.setItem(STORAGE_KEYS.crossfadeSeconds, String(normalized.crossfadeSeconds));
     storage.setItem(STORAGE_KEYS.rememberLastView, String(normalized.rememberLastView));
     storage.setItem(STORAGE_KEYS.restoreLastTrack, String(normalized.restoreLastTrack));

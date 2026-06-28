@@ -84,6 +84,7 @@
   .nav-item:hover{color:var(--on-surface);background:rgba(255,255,255,0.06);}
   .nav-item.active{color:var(--bg-dark);background:var(--accent-gradient);box-shadow:0 4px 12px rgba(0,230,118,0.25);}
   .nav-item.active .icon{color:var(--bg-dark);}
+  .nav-item.playlist-drop-target,.album-card.playlist-drop-target{outline:2px solid var(--secondary);outline-offset:2px;background:rgba(150,204,255,0.12);}
   .nav-item .icon{margin-right:14px;font-size:20px;color:var(--on-surface-muted);transition:color 0.2s;}
   .nav-item:hover .icon{color:var(--on-surface);}
   .app-logo{font-family:'Hanken Grotesk',sans-serif;font-size:19px;font-weight:700;color:var(--on-surface);display:flex;align-items:center;gap:9px;}
@@ -156,6 +157,8 @@
   tbody tr{border-bottom:1px solid rgba(255,255,255,0.035);cursor:pointer;transition:background 0.1s;}
   tbody tr:last-child{border-bottom:none;}
   tbody tr:hover{background:rgba(255,255,255,0.038);}
+  tbody tr[draggable="true"]{cursor:grab;}
+  tbody tr[draggable="true"]:active{cursor:grabbing;}
   tbody tr.active-track{background:rgba(181,36,45,0.13);box-shadow:inset 0 0 18px rgba(255,179,175,0.05);}
   tbody tr.active-track td.title-cell{color:var(--primary);font-weight:600;}
   td{padding:12px 16px;font-size:13.5px;}
@@ -164,6 +167,18 @@
   td.artist-cell,td.album-cell{color:var(--on-surface-variant);max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .dur-cell{text-align:right;color:var(--on-surface-muted);font-variant-numeric:tabular-nums;}
   .action-cell{text-align:right;width:70px;}
+  #list-view table{table-layout:fixed;}
+  #list-view th,#list-view td{padding-left:8px;padding-right:8px;}
+  #list-view th:nth-child(1){width:40px;}
+  #list-view th:nth-child(2){width:26%;}
+  #list-view th:nth-child(3){width:18%;}
+  #list-view th:nth-child(4){width:18%;}
+  #list-view th:nth-child(5){width:54px;}
+  #list-view th:nth-child(6){width:50px;}
+  #list-view th:nth-child(7){width:58px;}
+  #list-view th:nth-child(8){width:56px;}
+  #list-view .action-cell{width:56px;white-space:nowrap;}
+  #list-view .track-action-btn{padding:2px;}
   .track-action-btn{background:transparent;border:none;color:var(--on-surface-muted);cursor:pointer;padding:4px;border-radius:50%;transition:all 0.2s;display:inline-flex;align-items:center;justify-content:center;}
   .track-action-btn:hover{color:var(--on-surface);background:rgba(255,255,255,0.08);}
   .track-action-btn.liked{color:var(--primary);}
@@ -278,10 +293,11 @@
   .progress-row{display:flex;align-items:center;gap:9px;width:100%;}
   .prog-time{font-size:11px;color:var(--on-surface-muted);font-variant-numeric:tabular-nums;flex-shrink:0;min-width:30px;}
   .prog-time.end{text-align:right;}
-  .prog-track{flex:1;height:4px;background:rgba(255,255,255,0.09);border-radius:99px;cursor:pointer;position:relative;}
-  .mood-bar{position:absolute;left:0;top:0;height:100%;width:100%;border-radius:99px;pointer-events:none;opacity:0.45;background:linear-gradient(90deg, transparent, transparent);transition:background 0.3s;}
-  .prog-fill{position:absolute;left:0;top:0;height:100%;background:var(--primary);border-radius:99px;pointer-events:none;}
-  .prog-thumb{position:absolute;top:50%;transform:translate(-50%,-50%);width:12px;height:12px;background:white;border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,0.38);opacity:0;transition:opacity 0.13s;pointer-events:none;}
+  .prog-track{flex:1;height:12px;background:rgba(255,255,255,0.08);border-radius:3px;cursor:pointer;position:relative;overflow:visible;}
+  .mood-bar{position:absolute;inset:0;border-radius:3px;pointer-events:none;opacity:0.9;background:rgba(255,255,255,0.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08);}
+  .mood-bar.pending{background:repeating-linear-gradient(90deg,rgba(255,255,255,0.05) 0 3px,rgba(255,255,255,0.025) 3px 6px);}
+  .prog-fill{position:absolute;left:0;top:0;height:100%;background:rgba(255,255,255,0.2);border-right:1px solid rgba(255,255,255,0.9);border-radius:3px 0 0 3px;pointer-events:none;mix-blend-mode:screen;}
+  .prog-thumb{position:absolute;top:50%;transform:translate(-50%,-50%);width:3px;height:18px;background:white;border-radius:2px;box-shadow:0 1px 5px rgba(0,0,0,0.65);opacity:0.9;pointer-events:none;}
   .prog-track:hover .prog-thumb{opacity:1;}
   .player-right{display:flex;align-items:center;gap:5px;width:270px;justify-content:flex-end;}
   .vol-wrap{display:flex;align-items:center;gap:6px;width:100px;}
@@ -436,7 +452,7 @@
         <div><div class="hero-title" id="lib-title">My Library</div><div class="hero-sub" id="lib-sub">0 tracks · Add a folder or connect a source</div></div>
         <div class="hero-actions">
           <button class="btn btn-secondary" id="add-folder-btn" onclick="openFolder()"><span class="icon">folder_open</span>Add Folder</button>
-          <button class="btn btn-secondary hidden" id="analyze-playlist-btn" onclick="toggleActivePlaylistAnalysis()"><span class="icon">speed</span><span>Analyze Playlist</span></button>
+          <button class="btn btn-secondary hidden" id="analyze-playlist-btn" onclick="toggleActivePlaylistAnalysis()"><span class="icon">speed</span><span>Analyze Playlist &amp; Mood</span></button>
           <button class="btn btn-primary" id="play-all-btn" onclick="playCurrentContext()"><span class="icon icon-fill">play_arrow</span><span id="play-all-label">Play All</span></button>
         </div>
       </div>
@@ -482,7 +498,7 @@
       <div id="local-tracks-section" class="hidden" style="margin-top:24px;">
         <div class="page-hero" style="padding:0; margin-bottom:16px;">
           <div class="hero-actions">
-            <button class="btn btn-secondary" id="analyze-local-btn" onclick="toggleLocalAnalysis()"><span class="icon">speed</span><span>Analyze BPM, Key & Loudness</span></button>
+            <button class="btn btn-secondary" id="analyze-local-btn" onclick="toggleLocalAnalysis()"><span class="icon">speed</span><span>Analyze BPM, Key, Loudness &amp; Mood</span></button>
           </div>
         </div>
         <div id="analysis-progress" class="hidden" style="font-size:12px;color:var(--on-surface-variant);margin-bottom:12px;"></div>
@@ -579,7 +595,8 @@
 
       <div class="settings-section">
         <div class="settings-title">🎧 Audio</div>
-        <div class="setting-row"><div><div class="setting-name">Auto Crossfade</div><div class="setting-desc">Smooth blend between tracks</div></div><button class="toggle on" id="crossfade-toggle" onclick="toggleSetting('crossfade', this)"><div class="toggle-knob"></div></button></div>
+        <div class="setting-row"><div><div class="setting-name">Auto Crossfade</div><div class="setting-desc">Blend automatically near the end of local tracks</div></div><button class="toggle on" data-crossfade-toggle="auto" onclick="toggleCrossfadeSetting('auto')"><div class="toggle-knob"></div></button></div>
+        <div class="setting-row"><div><div class="setting-name">Crossfade on Manual Skip</div><div class="setting-desc">Blend when Next or Previous is pressed during local playback</div></div><button class="toggle on" data-crossfade-toggle="manual" onclick="toggleCrossfadeSetting('manual')"><div class="toggle-knob"></div></button></div>
         <div class="setting-row"><div><div class="setting-name">Fade on Pause / Resume</div><div class="setting-desc">Gentle fade when pausing</div></div><button class="toggle on" onclick="toggleSetting('fade_pause', this)"><div class="toggle-knob"></div></button></div>
         <div class="setting-row"><div><div class="setting-name">Volume Normalization</div><div class="setting-desc">Use measured loudness to balance track levels</div></div><button class="toggle off" id="normalization-toggle" onclick="toggleSetting('normalization', this)"><div class="toggle-knob"></div></button></div>
       </div>
@@ -636,12 +653,12 @@
     </div>
     <div id="analysis-summary" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px;"></div>
     <div class="panel-divider">
-      <div class="feat-row"><span class="feat-label">Auto Crossfade</span><button class="toggle on" onclick="toggleSetting('crossfade', this)"><div class="toggle-knob"></div></button></div>
+      <div class="feat-row"><span class="feat-label">Auto Crossfade</span><button class="toggle on" data-crossfade-toggle="auto" onclick="toggleCrossfadeSetting('auto')"><div class="toggle-knob"></div></button></div>
+      <div class="feat-row"><span class="feat-label">Crossfade on Manual Skip</span><button class="toggle on" data-crossfade-toggle="manual" onclick="toggleCrossfadeSetting('manual')"><div class="toggle-knob"></div></button></div>
       <div class="slider-sect">
         <div class="slider-hdr"><span>Crossfade Duration</span><span id="xfade-val">5.0s</span></div>
         <div class="slider-track" id="xfade-track"><div class="slider-fill sf-primary" style="width:70%"></div><div class="slider-thumb" style="left:70%"></div></div>
       </div>
-      <button class="btn-ghost"><span class="icon">sync_alt</span>Manual Crossfade</button>
       <div class="feat-row"><span class="feat-label">Fade on Pause / Resume</span><button class="toggle on" onclick="toggleSetting('fade_pause', this)"><div class="toggle-knob"></div></button></div>
       <div class="slider-sect">
         <div class="slider-hdr"><span>Fade Duration</span><span id="fade-val">550ms</span></div>
@@ -824,6 +841,7 @@
 <script src="network-utils.js"></script>
 <script src="request-gate.js"></script>
 <script src="data-backup.js"></script>
+<script src="crossfade-policy.js"></script>
 <script src="node_modules/jsmediatags/dist/jsmediatags.min.js"></script>
 <script>
 // ================================================================
@@ -862,6 +880,7 @@ const S = {
   searchQuery: '',
   settings: {
     crossfade: true,
+    manual_crossfade: true,
     crossfadeSeconds: 5,
     fade_pause: true,
     fadePauseSeconds: 0.55,
@@ -931,6 +950,80 @@ function persistPlaylists() {
   }
 }
 
+const TRACK_DRAG_TYPE = 'application/x-sonicglass-track-ids';
+
+function setTrackDragData(event, trackIds, sourcePlaylistId = '') {
+  S.trackDrag = { trackIds: [...new Set(trackIds.filter(Boolean))], sourcePlaylistId };
+  const payload = JSON.stringify(S.trackDrag);
+  event.dataTransfer.effectAllowed = 'copyMove';
+  event.dataTransfer.setData(TRACK_DRAG_TYPE, payload);
+  event.dataTransfer.setData('text/plain', 'sonicglass:' + payload);
+}
+
+function readTrackDragData(dataTransfer) {
+  const text = dataTransfer.getData('text/plain');
+  const raw = dataTransfer.getData(TRACK_DRAG_TYPE) || (text.startsWith('sonicglass:') ? text.slice(11) : '');
+  try {
+    const value = JSON.parse(raw);
+    return {
+      trackIds: Array.isArray(value.trackIds) ? value.trackIds.filter(id => typeof id === 'string' && S.tracks.some(track => track.id === id)) : [],
+      sourcePlaylistId: typeof value.sourcePlaylistId === 'string' ? value.sourcePlaylistId : ''
+    };
+  } catch (_) {
+    return S.trackDrag || { trackIds: [], sourcePlaylistId: '' };
+  }
+}
+
+function hasTrackDrag(dataTransfer) {
+  return Boolean(S.trackDrag) || Array.from(dataTransfer.types || []).includes(TRACK_DRAG_TYPE);
+}
+
+function makeTrackDraggable(element, trackIds, sourcePlaylistId = '') {
+  element.draggable = true;
+  element.addEventListener('dragstart', event => setTrackDragData(event, trackIds, sourcePlaylistId));
+}
+
+function clearDragState() {
+  S.trackDrag = null;
+  S.queueDragIndex = null;
+}
+
+document.addEventListener('dragend', clearDragState);
+
+function addTracksToPlaylist(playlistId, trackIds) {
+  const playlist = S.myPlaylists.find(item => item.id === playlistId);
+  if (!playlist || !trackIds.length) return 0;
+  const result = SonicGlassPlaylists.addTracks(S.myPlaylists, playlistId, trackIds);
+  S.myPlaylists = result.playlists;
+  if (result.added) {
+    persistPlaylists();
+    if (S.view === 'playlists') renderPlaylists();
+    else if (S.activePlaylistId === playlistId) renderLibrary();
+  }
+  showToast(result.added ? `${result.added} track${result.added === 1 ? '' : 's'} added to ${playlist.name}` : `Already in ${playlist.name}`, result.added ? 'playlist_add_check' : 'info');
+  return result.added;
+}
+
+function makePlaylistDropTarget(element, playlistId) {
+  element.title = element.title || 'Drop tracks here to add them';
+  element.addEventListener('dragover', event => {
+    if (!hasTrackDrag(event.dataTransfer)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    element.classList.add('playlist-drop-target');
+  });
+  element.addEventListener('dragleave', () => element.classList.remove('playlist-drop-target'));
+  element.addEventListener('drop', event => {
+    element.classList.remove('playlist-drop-target');
+    if (!hasTrackDrag(event.dataTransfer)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const payload = readTrackDragData(event.dataTransfer);
+    clearDragState();
+    addTracksToPlaylist(playlistId, payload.trackIds);
+  });
+}
+
 function isFavorite(trackId) {
   return S.favoriteIds.includes(trackId);
 }
@@ -971,6 +1064,7 @@ function renderPlaylistSidebar() {
     item.dataset.localPlaylist = playlist.id;
     item.innerHTML = `<span class="icon icon-sm">queue_music</span><span>${escapeHtml(playlist.name)}</span><span class="src-badge">${playlist.trackIds.length}</span>`;
     item.addEventListener('click', () => openPlaylist(playlist.id));
+    makePlaylistDropTarget(item, playlist.id);
     section.appendChild(item);
   });
 }
@@ -1164,13 +1258,17 @@ function renderMyPlaylists() {
     }
     div.querySelector('.playlist-edit-btn').addEventListener('click', event => editPlaylist(event, pl.id));
     div.querySelector('.playlist-delete-btn').addEventListener('click', event => deletePlaylist(event, pl.id));
+    makePlaylistDropTarget(div, pl.id);
     div.draggable = !query;
     div.addEventListener('dragstart', event => event.dataTransfer.setData('application/x-sonicglass-playlist', pl.id));
-    div.addEventListener('dragover', event => { if (!query) event.preventDefault(); });
+    div.addEventListener('dragover', event => {
+      if (!query && Array.from(event.dataTransfer.types || []).includes('application/x-sonicglass-playlist')) event.preventDefault();
+    });
     div.addEventListener('drop', event => {
       if (query) return;
-      event.preventDefault();
       const fromId = event.dataTransfer.getData('application/x-sonicglass-playlist');
+      if (!fromId) return;
+      event.preventDefault();
       S.myPlaylists = SonicGlassPlaylists.movePlaylist(S.myPlaylists, fromId, pl.id);
       persistPlaylists();
       renderMyPlaylists();
@@ -1269,15 +1367,20 @@ function renderLibrary() {
         </button>
       </td>`;
     tr.addEventListener('click', () => loadTrack(i, contextTrackIds));
+    makeTrackDraggable(tr, [t.id], S.activePlaylistId || '');
     const canReorderPlaylist = Boolean(S.activePlaylistId && !S.searchQuery && S.filterTab === 'all' && S.sortMethod === 'default');
     if (canReorderPlaylist) {
-      tr.draggable = true;
-      tr.style.cursor = 'grab';
-      tr.addEventListener('dragstart', event => event.dataTransfer.setData('text/sonicglass-playlist-track', t.id));
-      tr.addEventListener('dragover', event => event.preventDefault());
+      tr.addEventListener('dragover', event => {
+        const payload = readTrackDragData(event.dataTransfer);
+        if (payload.sourcePlaylistId === S.activePlaylistId && payload.trackIds.length === 1) event.preventDefault();
+      });
       tr.addEventListener('drop', event => {
+        const payload = readTrackDragData(event.dataTransfer);
+        if (payload.sourcePlaylistId !== S.activePlaylistId || payload.trackIds.length !== 1) return;
         event.preventDefault();
-        const fromTrackId = event.dataTransfer.getData('text/sonicglass-playlist-track');
+        event.stopPropagation();
+        const fromTrackId = payload.trackIds[0];
+        clearDragState();
         S.myPlaylists = SonicGlassPlaylists.moveTrack(S.myPlaylists, S.activePlaylistId, fromTrackId, t.id);
         persistPlaylists();
         renderLibrary();
@@ -1296,6 +1399,7 @@ function renderLibrary() {
       <div class="card-title">${t.title}</div>
       <div class="card-artist">${t.artist}</div>`;
     card.addEventListener('click', () => loadTrack(i, contextTrackIds));
+    makeTrackDraggable(card, [t.id], S.activePlaylistId || '');
     grid.appendChild(card);
   });
   renderQueue();
@@ -1310,6 +1414,7 @@ function renderAlbums() {
     const card = document.createElement('div');
     card.className = 'album-card';
     card.innerHTML = `<div class="art-wrap"><img class="art-img" src="${t.art||''}" alt="${t.album}"/><div class="art-overlay"><span class="icon icon-fill art-play">play_circle</span></div></div><div class="card-title">${t.album||'Unknown'}</div><div class="card-artist">${t.artist}</div>`;
+    makeTrackDraggable(card, S.tracks.filter(track => track.album === t.album).map(track => track.id));
     grid.appendChild(card);
   });
   document.getElementById('albums-sub').textContent = Object.keys(albums).length + ' albums';
@@ -1329,6 +1434,7 @@ function renderArtists() {
     card.className = 'album-card';
     card.innerHTML = `<div class="art-wrap" style="border-radius:50%;"><img class="art-img" style="border-radius:50%;" src="${t.art||''}" alt="${escapeHtml(name)}"/><div class="art-overlay" style="border-radius:50%;"><span class="icon icon-fill art-play">play_circle</span></div></div><div class="card-title" style="text-align:center;">${escapeHtml(name)}</div><div class="card-artist" style="text-align:center;">${entry.tracks.length} tracks</div>`;
     card.addEventListener('click', () => openArtist(name));
+    makeTrackDraggable(card, entry.tracks.map(track => track.id));
     card.tabIndex = 0;
     card.setAttribute('role', 'button');
     card.setAttribute('aria-label', `Open artist ${name}`);
@@ -1355,6 +1461,7 @@ function openArtist(name) {
     const row = document.createElement('tr');
     row.innerHTML = `<td>${index + 1}</td><td class="title-cell">${escapeHtml(track.title)}</td><td class="album-cell">${escapeHtml(track.album || '')}</td><td class="tc">${track.key || '--'}</td><td class="tc">${track.bpm || '--'}</td><td class="dur-cell">${track.dur || ''}</td>`;
     row.addEventListener('click', () => loadTrack(libraryIndex, ids));
+    makeTrackDraggable(row, [track.id]);
     list.appendChild(row);
   });
 }
@@ -1407,12 +1514,21 @@ function renderQueue() {
       <div class="qi-dur">${t.dur||''}</div>
       ${isCur ? '' : `<button class="track-action-btn" title="Remove from queue" data-remove-queue="${queueIndex}"><span class="icon icon-sm">close</span></button>`}`;
     item.addEventListener('click', () => { S.queue.position = queueIndex; loadTrack(libraryIndex); });
-    item.addEventListener('dragstart', event => event.dataTransfer.setData('text/sonicglass-queue-index', String(queueIndex)));
-    item.addEventListener('dragover', event => event.preventDefault());
+    item.addEventListener('dragstart', event => {
+      S.queueDragIndex = queueIndex;
+      event.dataTransfer.setData('text/sonicglass-queue-index', String(queueIndex));
+      setTrackDragData(event, [t.id]);
+    });
+    item.addEventListener('dragover', event => {
+      if (Number.isInteger(S.queueDragIndex)) event.preventDefault();
+    });
     item.addEventListener('drop', event => {
+      const rawIndex = event.dataTransfer.getData('text/sonicglass-queue-index');
+      if (!rawIndex && !Number.isInteger(S.queueDragIndex)) return;
       event.preventDefault();
-      const from = Number(event.dataTransfer.getData('text/sonicglass-queue-index'));
+      const from = rawIndex ? Number(rawIndex) : S.queueDragIndex;
       if (!Number.isInteger(from)) return;
+      clearDragState();
       S.queue = SonicGlassQueue.move(S.queue, from, queueIndex);
       renderQueue();
       scheduleSessionSave();
@@ -1544,7 +1660,7 @@ function initAudioEngine() {
       curAudio.currentTime = 0;
       curAudio.play();
     } else {
-      nextTrack();
+      nextTrack('auto');
     }
   };
   audioA.addEventListener('ended', onEnded);
@@ -1587,7 +1703,7 @@ function initAudioEngine() {
     
     if (willCrossfade && !curAudio.hasTriggeredCrossfade) {
       curAudio.hasTriggeredCrossfade = true;
-      nextTrack();
+      nextTrack('auto');
     }
   };
 
@@ -1602,7 +1718,7 @@ function initAudioEngine() {
   audioB.addEventListener('loadedmetadata', restoreSeek);
 }
 
-async function loadTrack(idx, contextTrackIds, autoplay = true) {
+async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode = 'direct') {
   if (!Number.isInteger(idx) || !S.tracks[idx]) return;
   const requestId = trackLoadGate.begin();
   S.trackIdx = idx;
@@ -1624,6 +1740,7 @@ async function loadTrack(idx, contextTrackIds, autoplay = true) {
   }
   updateMediaSession(t);
   updateAnalysisSummary(t);
+  renderMoodBar(t);
   renderLyrics(t);
   document.getElementById('fs-title').textContent = t.title;
   document.getElementById('fs-artist').textContent = t.artist + (t.album ? ' · ' + t.album : '');
@@ -1663,20 +1780,27 @@ async function loadTrack(idx, contextTrackIds, autoplay = true) {
       activeAudio = activeAudio === 'A' ? 'B' : 'A';
       const curAudio = activeAudio === 'A' ? audioA : audioB;
       const curGain = activeAudio === 'A' ? gainA : gainB;
+      curAudio.pause();
       const normalizationGain = normalizationGainForTrack(t);
       curAudio.normalizationGain = normalizationGain;
       curAudio.hasTriggeredCrossfade = false;
       
       // Crossfade logic
-      const xfadeEnabled = S.settings.crossfade;
+      const xfadeEnabled = SonicGlassCrossfade.isEnabled(transitionMode, S.settings);
       const xfadeTime = S.settings.crossfadeSeconds;
+      curAudio.fadeGeneration = (curAudio.fadeGeneration || 0) + 1;
       
       if (xfadeEnabled && oldAudio.currentTime > 0 && !oldAudio.paused) {
+        oldAudio.fadeGeneration = (oldAudio.fadeGeneration || 0) + 1;
+        const fadeGeneration = oldAudio.fadeGeneration;
         // Fade out old
         oldGain.gain.cancelScheduledValues(audioCtx.currentTime);
         oldGain.gain.setValueAtTime(oldGain.gain.value, audioCtx.currentTime);
         oldGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + xfadeTime);
-        setTimeout(() => oldAudio.pause(), xfadeTime * 1000 + 100);
+        setTimeout(() => {
+          const active = activeAudio === 'A' ? audioA : audioB;
+          if (oldAudio.fadeGeneration === fadeGeneration && oldAudio !== active) oldAudio.pause();
+        }, xfadeTime * 1000 + 100);
         
         // Fade in new
         curGain.gain.cancelScheduledValues(audioCtx.currentTime);
@@ -1692,7 +1816,7 @@ async function loadTrack(idx, contextTrackIds, autoplay = true) {
       curAudio.load();
       
       // Analyze BPM if not present
-      if (!t.bpm && (t.src === 'local' || t.src === 'demo' || t.src === 'sc')) {
+      if ((!t.bpm || !t.moodBar?.length) && (t.src === 'local' || t.src === 'demo' || t.src === 'sc')) {
         analyzeBPM(srcUrl, S.trackIdx);
       }
       
@@ -1738,7 +1862,7 @@ function startProgress() {
     setProg(S.progress);
     const cur = Math.floor(S.progress * total);
     document.getElementById('cur-time').textContent = fmtTime(cur);
-    if (S.progress >= 1) { stopProgress(); if (S.repeat === 'one') { S.progress = 0; startProgress(); } else nextTrack(); }
+    if (S.progress >= 1) { stopProgress(); if (S.repeat === 'one') { S.progress = 0; startProgress(); } else nextTrack('auto'); }
   }, 1000);
 }
 function stopProgress() { clearInterval(progTimer); progTimer = null; }
@@ -1908,7 +2032,7 @@ function pause(fadeDur = 0) {
   }
   scheduleSessionSave();
 }
-function nextTrack() {
+function nextTrack(transitionMode = 'manual') {
   if (!S.tracks.length) return;
   const isShuffle = document.getElementById('shuffle-btn').classList.contains('active');
   S.queue = SonicGlassQueue.next(S.queue, { shuffle: isShuffle, repeat: S.repeat === 'all' ? 'all' : 'none' });
@@ -1916,7 +2040,7 @@ function nextTrack() {
   if (!nextId) { pause(); S.progress = 0; setProg(0); renderQueue(); return; }
   S.trackIdx = S.tracks.findIndex(track => track.id === nextId);
   S.progress = 0;
-  loadTrack(S.trackIdx);
+  loadTrack(S.trackIdx, undefined, true, transitionMode);
 }
 function prevTrack() {
   const curAudio = activeAudio === 'A' ? audioA : audioB;
@@ -1925,7 +2049,7 @@ function prevTrack() {
   const previousId = SonicGlassQueue.current(S.queue);
   S.trackIdx = S.tracks.findIndex(track => track.id === previousId);
   S.progress = 0;
-  loadTrack(S.trackIdx);
+  loadTrack(S.trackIdx, undefined, true, 'manual');
 }
 function toggleMute(btn) { 
   S.muted = !S.muted; 
@@ -2203,9 +2327,31 @@ function toggleSetting(key, element) {
   element.classList.toggle('on');
   element.classList.toggle('off');
   S.settings[key] = element.classList.contains('on');
-  if (key === 'crossfade') S.sessionSettings.crossfadeEnabled = S.settings[key];
   if (key === 'normalization') applyCurrentNormalization();
   scheduleSessionSave();
+}
+
+function toggleCrossfadeSetting(mode) {
+  if (mode === 'auto') S.settings.crossfade = !S.settings.crossfade;
+  if (mode === 'manual') S.settings.manual_crossfade = !S.settings.manual_crossfade;
+  S.sessionSettings = SonicGlassSettings.normalizeSettings({
+    ...S.sessionSettings,
+    crossfadeEnabled: S.settings.crossfade,
+    manualCrossfadeEnabled: S.settings.manual_crossfade
+  });
+  syncCrossfadeUI();
+  persistSession();
+}
+
+function syncCrossfadeUI() {
+  document.querySelectorAll('[data-crossfade-toggle="auto"]').forEach(button => {
+    button.className = S.settings.crossfade ? 'toggle on' : 'toggle off';
+    button.setAttribute('aria-pressed', String(S.settings.crossfade));
+  });
+  document.querySelectorAll('[data-crossfade-toggle="manual"]').forEach(button => {
+    button.className = S.settings.manual_crossfade ? 'toggle on' : 'toggle off';
+    button.setAttribute('aria-pressed', String(S.settings.manual_crossfade));
+  });
 }
 
 // ================================================================
@@ -2389,8 +2535,9 @@ function loadSettings() {
     } catch (_) {}
   }
   S.settings.normalization = localStorage.getItem('sg_normalization') === 'true';
-  const savedFadeSeconds = Number(localStorage.getItem('sg_fade_pause_seconds'));
-  if (Number.isFinite(savedFadeSeconds)) S.settings.fadePauseSeconds = Math.max(0, Math.min(2, savedFadeSeconds));
+  const rawFadeSeconds = localStorage.getItem('sg_fade_pause_seconds');
+  const savedFadeSeconds = Number(rawFadeSeconds);
+  if (rawFadeSeconds !== null && Number.isFinite(savedFadeSeconds)) S.settings.fadePauseSeconds = Math.max(0, Math.min(2, savedFadeSeconds));
   document.getElementById('normalization-toggle').className = S.settings.normalization ? 'toggle on' : 'toggle off';
   
   // Update EQ inputs UI
@@ -2426,6 +2573,7 @@ function persistSession() {
   S.sessionSettings = SonicGlassSettings.writeSettings(localStorage, {
     ...S.sessionSettings,
     crossfadeEnabled: S.settings.crossfade,
+    manualCrossfadeEnabled: S.settings.manual_crossfade,
     lastView: S.view,
     lastTrackId: S.tracks[S.trackIdx]?.id || '',
     lastTrackIdx: S.trackIdx,
@@ -2455,7 +2603,7 @@ function syncSessionSettingsUI() {
     button.className = S.sessionSettings[key] ? 'toggle on' : 'toggle off';
   });
   document.getElementById('autoplay-launch-toggle').disabled = !S.sessionSettings.restoreLastTrack;
-  document.getElementById('crossfade-toggle').className = S.sessionSettings.crossfadeEnabled ? 'toggle on' : 'toggle off';
+  syncCrossfadeUI();
 }
 
 function restoreQueueFromStorage(trackId) {
@@ -2745,6 +2893,8 @@ function renderSpotifyTracks(tracks, container) {
       const idx = S.tracks.findIndex(x => x.id === t.id);
       if (idx >= 0) loadTrack(idx); else { S.tracks = [t, ...S.tracks]; loadTrack(0); }
     });
+    if (!S.tracks.some(track => track.id === t.id)) S.tracks.push(t);
+    makeTrackDraggable(tr, [t.id]);
     tbody.appendChild(tr);
   });
   tbl.appendChild(tbody);
@@ -3039,6 +3189,7 @@ function renderSCTracks(tracks, container) {
       const idx = S.tracks.findIndex(x => x.id === t.id);
       if (idx >= 0) loadTrack(idx);
     });
+    makeTrackDraggable(tr, [t.id]);
     tbody.appendChild(tr);
   });
   tbl.appendChild(tbody);
@@ -3100,7 +3251,10 @@ function loadAnalysisCache() {
 
 function applyTrackAnalysis(track) {
   const cached = loadAnalysisCache()[track.id];
-  if (cached) Object.assign(track, cached);
+  if (cached) {
+    Object.assign(track, cached);
+    track.moodBar = SonicGlassAudioAnalyzer.decodeMoodBar(cached.moodBar);
+  }
   return track;
 }
 
@@ -3115,6 +3269,7 @@ function saveTrackAnalysis(track) {
     loudnessDb: track.loudnessDb,
     peakDb: track.peakDb,
     gainDb: track.gainDb,
+    moodBar: SonicGlassAudioAnalyzer.encodeMoodBar(track.moodBar),
     analysisStatus: track.analysisStatus
   };
   localStorage.setItem('sg_track_analysis_v1', JSON.stringify(cache));
@@ -3180,6 +3335,7 @@ function renderLocalTracks() {
     const row = document.createElement('tr');
     row.innerHTML = `<td><div class="track-num-cell"><span class="t-num">${index + 1}</span><span class="icon t-play">play_arrow</span></div></td><td>${escapeHtml(track.title)}</td><td class="artist-cell">${escapeHtml(track.artist)}</td><td class="album-cell">${escapeHtml(track.album)}</td><td class="key-cell tc">${track.key || '--'}</td><td class="bpm-cell tc">${track.bpm || '--'}</td><td class="dur-cell">${track.dur}</td>`;
     row.addEventListener('click', () => loadTrack(libraryIndex, contextIds));
+    makeTrackDraggable(row, [track.id]);
     list.appendChild(row);
   });
 }
@@ -3348,11 +3504,13 @@ function getAnalyzerWorker() {
   return analyzerWorker;
 }
 
-function runAnalysisInWorker(samples, sampleRate) {
+function runAnalysisInWorker(samples, sampleRate, moodSamples, moodWindowSize) {
   const jobId = ++analyzerJobId;
   return new Promise((resolve, reject) => {
     analyzerJobs.set(jobId, { resolve, reject });
-    getAnalyzerWorker().postMessage({ jobId, samples: samples.buffer, sampleRate }, [samples.buffer]);
+    const transfer = [samples.buffer];
+    if (moodSamples?.buffer) transfer.push(moodSamples.buffer);
+    getAnalyzerWorker().postMessage({ jobId, samples: samples.buffer, sampleRate, moodSamples: moodSamples?.buffer, moodWindowSize }, transfer);
   });
 }
 
@@ -3386,7 +3544,9 @@ async function analyzeBPM(url, idx) {
     const start = Math.min(channelData.length, sampleRate * 15);
     const end = Math.min(channelData.length, start + sampleRate * 45);
     const samples = new Float32Array(channelData.subarray(start, end));
-    const result = await runAnalysisInWorker(samples, sampleRate);
+    const moodWindowSize = 2048;
+    const moodSamples = SonicGlassAudioAnalyzer.sampleMoodWindows(channelData, 120, moodWindowSize);
+    const result = await runAnalysisInWorker(samples, sampleRate, moodSamples, moodWindowSize);
     const track = S.tracks[idx];
     if (!track) return false;
     track.bpm = result.bpm;
@@ -3397,10 +3557,12 @@ async function analyzeBPM(url, idx) {
     track.loudnessDb = result.loudnessDb;
     track.peakDb = result.peakDb;
     track.gainDb = result.gainDb;
+    track.moodBar = result.moodBar || [];
     track.analysisStatus = 'complete';
     saveTrackAnalysis(track);
     if (idx === S.trackIdx) applyCurrentNormalization();
     if (idx === S.trackIdx) updateAnalysisSummary(track);
+    if (idx === S.trackIdx) renderMoodBar(track);
     const cell = document.getElementById(`bpm-cell-${idx}`);
     if (cell) cell.textContent = track.bpm || '--';
     return true;
@@ -3450,7 +3612,7 @@ function setAnalysisButtonState(running) {
     const button = document.getElementById(id);
     if (!button) continue;
     button.querySelector('.icon').textContent = running ? 'cancel' : 'speed';
-    button.querySelector('span:last-child').textContent = running ? 'Cancel Analysis' : (id === 'analyze-local-btn' ? 'Analyze BPM, Key & Loudness' : 'Analyze Playlist');
+    button.querySelector('span:last-child').textContent = running ? 'Cancel Analysis' : (id === 'analyze-local-btn' ? 'Analyze BPM, Key, Loudness & Mood' : 'Analyze Playlist & Mood');
   }
 }
 
@@ -3466,36 +3628,19 @@ function toggleActivePlaylistAnalysis() {
 }
 
 // ================================================================
-//  MOOD BAR GENERATOR
+//  MOOD BAR
 // ================================================================
-function updateMoodBar() {
+function renderMoodBar(track) {
   const mb = document.getElementById('mood-bar');
-  const t = S.tracks[S.trackIdx];
-  if (!t || !S.playing) return;
-  
-  // Basic hash of title
-  let hash = 0;
-  const str = t.title + t.artist;
-  for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
-  const hue1 = Math.abs(hash % 360);
-  const hue2 = (hue1 + 60 + Math.random()*40) % 360;
-  
-  // Modulate based on freq
-  let intensity = 0.5;
-  if (analyserNode) {
-    const fData = new Uint8Array(analyserNode.frequencyBinCount);
-    analyserNode.getByteFrequencyData(fData);
-    let avg = 0;
-    for(let i=0; i<30; i++) avg += fData[i];
-    intensity = 0.2 + (avg / 30 / 255) * 0.8;
+  const colors = Array.isArray(track?.moodBar) ? track.moodBar.filter(color => Array.isArray(color) && color.length === 3) : [];
+  mb.classList.toggle('pending', !colors.length);
+  if (!colors.length) {
+    mb.style.removeProperty('background');
+    return;
   }
-  
-  const h1 = `hsla(${hue1}, 80%, 60%, ${intensity})`;
-  const h2 = `hsla(${hue2}, 90%, 55%, ${intensity * 0.7})`;
-  
-  mb.style.background = `linear-gradient(90deg, ${h1} 0%, ${h2} ${S.progress*100}%, transparent 100%)`;
+  const stops = colors.map((color, index) => `rgb(${color.map(value => Math.max(0, Math.min(255, Math.round(value)))).join(',')}) ${colors.length === 1 ? 0 : index / (colors.length - 1) * 100}%`);
+  mb.style.background = `linear-gradient(90deg,${stops.join(',')})`;
 }
-setInterval(updateMoodBar, 500);
 
 renderPlaylistSidebar();
 
@@ -3781,6 +3926,7 @@ async function initializeApp() {
   if (await getSCClientSecret()) document.getElementById('sc-client-secret').placeholder = 'Saved securely';
   S.sessionSettings = SonicGlassSettings.readSettings(localStorage);
   S.settings.crossfade = S.sessionSettings.crossfadeEnabled;
+  S.settings.manual_crossfade = S.sessionSettings.manualCrossfadeEnabled;
   S.settings.crossfadeSeconds = S.sessionSettings.crossfadeSeconds;
   syncSessionSettingsUI();
   syncAudioSliderUI();

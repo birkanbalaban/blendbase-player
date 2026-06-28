@@ -1,9 +1,10 @@
 importScripts('audio-analyzer.js');
 
 self.onmessage = event => {
-  const { jobId, samples, sampleRate } = event.data;
+  const { jobId, samples, sampleRate, moodSamples, moodWindowSize } = event.data;
   try {
-    const result = self.SonicGlassAudioAnalyzer.analyze(new Float32Array(samples), sampleRate);
+    const moodWindows = moodSamples ? new Float32Array(moodSamples) : null;
+    const result = self.SonicGlassAudioAnalyzer.analyze(new Float32Array(samples), sampleRate, moodWindows, moodWindowSize);
     self.postMessage({ jobId, result });
   } catch (error) {
     self.postMessage({ jobId, error: error.message || String(error) });

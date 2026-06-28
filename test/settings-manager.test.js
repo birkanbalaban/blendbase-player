@@ -31,6 +31,7 @@ test('normalizeSettings clamps invalid persisted values', async () => {
   const normalized = settings.normalizeSettings({
     crossfadeSeconds: '99',
     crossfadeEnabled: 'false',
+    manualCrossfadeEnabled: 'true',
     rememberLastView: 'true',
     restoreLastTrack: 'true',
     autoPlayOnLaunch: 'true',
@@ -42,6 +43,7 @@ test('normalizeSettings clamps invalid persisted values', async () => {
 
   assert.equal(normalized.crossfadeSeconds, 15);
   assert.equal(normalized.crossfadeEnabled, false);
+  assert.equal(normalized.manualCrossfadeEnabled, true);
   assert.equal(normalized.rememberLastView, true);
   assert.equal(normalized.restoreLastTrack, true);
   assert.equal(normalized.autoPlayOnLaunch, true);
@@ -50,12 +52,22 @@ test('normalizeSettings clamps invalid persisted values', async () => {
   assert.equal(normalized.lastTrackProgress, 0.999);
 });
 
+test('empty storage preserves numeric defaults', async () => {
+  const settings = await loadSettings();
+  const restored = settings.readSettings(createStorage());
+
+  assert.equal(restored.crossfadeSeconds, settings.DEFAULTS.crossfadeSeconds);
+  assert.equal(restored.lastTrackIdx, settings.DEFAULTS.lastTrackIdx);
+  assert.equal(restored.lastTrackProgress, settings.DEFAULTS.lastTrackProgress);
+});
+
 test('writeSettings and readSettings preserve audio startup prefs', async () => {
   const settings = await loadSettings();
   const storage = createStorage();
 
   settings.writeSettings(storage, {
     crossfadeEnabled: true,
+    manualCrossfadeEnabled: false,
     crossfadeSeconds: 7.5,
     rememberLastView: false,
     restoreLastTrack: true,
@@ -69,6 +81,7 @@ test('writeSettings and readSettings preserve audio startup prefs', async () => 
 
   const restored = settings.readSettings(storage);
   assert.equal(restored.crossfadeEnabled, true);
+  assert.equal(restored.manualCrossfadeEnabled, false);
   assert.equal(restored.crossfadeSeconds, 7.5);
   assert.equal(restored.rememberLastView, false);
   assert.equal(restored.restoreLastTrack, true);
@@ -102,4 +115,12 @@ test('resolveStartupContext maps saved settings to startup behavior', async () =
   assert.equal(context.progress, 0.73);
   assert.equal(context.shouldAutoPlay, true);
   assert.equal(context.restoreTrack, true);
+});
+
+test('older settings default manual-skip crossfade to enabled', async () => {
+  const settings = await loadSettings();
+  const restored = settings.readSettings(createStorage({ sg_crossfade_enabled: 'false' }));
+
+  assert.equal(restored.crossfadeEnabled, false);
+  assert.equal(restored.manualCrossfadeEnabled, true);
 });

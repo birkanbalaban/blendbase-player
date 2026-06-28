@@ -14,6 +14,7 @@
     'sg_track_analysis_v1',
     'sg_queue_v1',
     'sg_crossfade_enabled',
+    'sg_manual_crossfade_enabled',
     'sg_crossfade_seconds',
     'sg_remember_last_view',
     'sg_restore_last_track',
