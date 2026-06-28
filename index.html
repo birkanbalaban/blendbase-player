@@ -581,7 +581,7 @@
         </div>
         <div class="setting-row">
           <div><div class="setting-name">Spotify Redirect URI</div><div class="setting-desc">Must match your Spotify app dashboard exactly</div></div>
-          <input class="setting-input" id="spotify-redirect" type="text" value="http://localhost:8888/callback" oninput="saveSettings()"/>
+          <input class="setting-input" id="spotify-redirect" type="text" value="http://127.0.0.1:8888/callback" oninput="saveSettings()"/>
         </div>
         <div class="setting-row">
           <div><div class="setting-name">SoundCloud Client ID</div><div class="setting-desc">From soundcloud.com/you/apps</div></div>
@@ -842,6 +842,7 @@
 <script src="request-gate.js"></script>
 <script src="data-backup.js"></script>
 <script src="crossfade-policy.js"></script>
+<script src="oauth-redirect.js"></script>
 <script src="node_modules/jsmediatags/dist/jsmediatags.min.js"></script>
 <script>
 // ================================================================
@@ -851,9 +852,8 @@
 // ---- CREDENTIALS (pre-loaded) ----
 const SPOTIFY_CLIENT_ID = 'f911636de32d4d69ac388c860fa5ada3';
 const SC_CLIENT_ID      = 'c2295b60fe6447d2a76a50067e5b7973';
-const REDIRECT_BASE     = 'http://localhost:8888';
-const SPOTIFY_REDIRECT  = REDIRECT_BASE + '/callback';
-const SC_REDIRECT       = REDIRECT_BASE + '/callback';
+const SPOTIFY_REDIRECT  = SonicGlassOAuthRedirect.SPOTIFY_REDIRECT;
+const SC_REDIRECT       = SonicGlassOAuthRedirect.SOUNDCLOUD_REDIRECT;
 
 // ---- STATE ----
 const S = {
@@ -2490,7 +2490,9 @@ document.getElementById('portable-backup-input').addEventListener('change', asyn
 function saveSettings() {
   localStorage.setItem('sg_spotify_id', document.getElementById('spotify-client-id').value);
   localStorage.setItem('sg_sc_id', document.getElementById('sc-client-id').value);
-  localStorage.setItem('sg_sp_redirect', document.getElementById('spotify-redirect').value);
+  const spotifyRedirect = SonicGlassOAuthRedirect.normalizeSpotifyRedirect(document.getElementById('spotify-redirect').value);
+  document.getElementById('spotify-redirect').value = spotifyRedirect;
+  localStorage.setItem('sg_sp_redirect', spotifyRedirect);
   
   localStorage.setItem('sg_volume', S.volume);
   localStorage.setItem('sg_viz_on', S.vizOn);
@@ -2504,7 +2506,9 @@ function saveSettings() {
 function loadSettings() {
   document.getElementById('spotify-client-id').value = localStorage.getItem('sg_spotify_id') || SPOTIFY_CLIENT_ID;
   document.getElementById('sc-client-id').value = localStorage.getItem('sg_sc_id') || SC_CLIENT_ID;
-  document.getElementById('spotify-redirect').value = localStorage.getItem('sg_sp_redirect') || SPOTIFY_REDIRECT;
+  const spotifyRedirect = SonicGlassOAuthRedirect.normalizeSpotifyRedirect(localStorage.getItem('sg_sp_redirect'));
+  document.getElementById('spotify-redirect').value = spotifyRedirect;
+  localStorage.setItem('sg_sp_redirect', spotifyRedirect);
   
   const savedVol = localStorage.getItem('sg_volume');
   if (savedVol !== null) {
@@ -2638,7 +2642,7 @@ function getSpotifyClientId() {
   return (document.getElementById('spotify-client-id')?.value || '').trim() || SPOTIFY_CLIENT_ID;
 }
 function getSpotifyRedirect() {
-  return (document.getElementById('spotify-redirect')?.value || '').trim() || SPOTIFY_REDIRECT;
+  return SonicGlassOAuthRedirect.normalizeSpotifyRedirect(document.getElementById('spotify-redirect')?.value);
 }
 
 async function startSpotifyAuth() {
@@ -3417,7 +3421,7 @@ async function openFolder() {
 //  AUTH CALLBACK LISTENER (from popup)
 // ================================================================
 window.addEventListener('message', async (e) => {
-  if (e.origin !== REDIRECT_BASE) return;
+  if (!SonicGlassOAuthRedirect.isAllowedCallbackOrigin(e.origin)) return;
   if (!e.data || !e.data.type) return;
   if (e.data.type === 'AUTH_CODE') {
     const stateKey = e.data.service === 'spotify' ? 'spotify_oauth_state' : 'soundcloud_oauth_state';

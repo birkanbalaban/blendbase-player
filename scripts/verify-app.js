@@ -9,6 +9,7 @@ const required = [
   'data-backup.js',
   'secure-store.js',
   'navigation-policy.js',
+  'oauth-redirect.js',
   'crossfade-policy.js',
   'playlist-manager.js', 'queue-manager.js', 'audio-analyzer.js',
   'audio-analyzer-worker.js', 'local-library-store.js', 'settings-manager.js',
