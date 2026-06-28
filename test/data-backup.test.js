@@ -18,6 +18,7 @@ function createStorage(initial = {}, failKey = '') {
 test('exports portable data while excluding tokens and unknown keys', () => {
   const storage = createStorage({
     sg_playlists_v1: '[{"id":"p1"}]',
+    sg_playback_stats_v1: '{"t1":{"playCount":2}}',
     sg_volume: '0.7',
     sg_spotify_token: 'secret-token',
     sg_sc_token: 'another-secret',
@@ -27,6 +28,7 @@ test('exports portable data while excluding tokens and unknown keys', () => {
 
   assert.equal(backup.format, Backup.FORMAT);
   assert.equal(backup.entries.sg_volume, '0.7');
+  assert.equal(backup.entries.sg_playback_stats_v1, '{"t1":{"playCount":2}}');
   assert.equal(backup.entries.sg_spotify_token, undefined);
   assert.equal(backup.entries.sg_sc_token, undefined);
   assert.equal(backup.entries.unrelated, undefined);

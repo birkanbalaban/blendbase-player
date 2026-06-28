@@ -10,6 +10,7 @@
     'sg_playlists_v1',
     'sg_favorites_v1',
     'sg_history_v1',
+    'sg_playback_stats_v1',
     'sg_track_metadata_v1',
     'sg_track_analysis_v1',
     'sg_queue_v1',

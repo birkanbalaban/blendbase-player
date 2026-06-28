@@ -14,12 +14,15 @@
     if (!value || typeof value !== 'object') return null;
     const name = String(value.name || '').trim();
     if (!name) return null;
+    const type = value.type === 'smart' ? 'smart' : 'manual';
     return {
       id: String(value.id || `pl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`),
       name,
       description: String(value.description || '').trim(),
       art: String(value.art || ''),
-      trackIds: normalizeTrackIds(value.trackIds || value.tracks),
+      type,
+      smartRules: type === 'smart' && value.smartRules && typeof value.smartRules === 'object' ? value.smartRules : null,
+      trackIds: type === 'smart' ? [] : normalizeTrackIds(value.trackIds || value.tracks),
       createdAt: Number(value.createdAt) || Date.now(),
       updatedAt: Number(value.updatedAt) || Date.now()
     };
@@ -43,7 +46,7 @@
   function create(playlists, name, now = Date.now()) {
     const cleanName = String(name || '').trim();
     if (!cleanName) throw new Error('Playlist name is required');
-    const playlist = { id: `pl_${now}_${Math.random().toString(36).slice(2, 8)}`, name: cleanName, description: '', art: '', trackIds: [], createdAt: now, updatedAt: now };
+    const playlist = { id: `pl_${now}_${Math.random().toString(36).slice(2, 8)}`, name: cleanName, description: '', art: '', type: 'manual', smartRules: null, trackIds: [], createdAt: now, updatedAt: now };
     return { playlists: [...playlists, playlist], playlist };
   }
 
@@ -54,7 +57,7 @@
   function addTrack(playlists, playlistId, trackId, now = Date.now()) {
     let changed = false;
     const next = playlists.map(playlist => {
-      if (playlist.id !== playlistId || playlist.trackIds.includes(trackId)) return playlist;
+      if (playlist.id !== playlistId || playlist.type === 'smart' || playlist.trackIds.includes(trackId)) return playlist;
       changed = true;
       return { ...playlist, trackIds: [...playlist.trackIds, trackId], updatedAt: now };
     });
@@ -66,6 +69,7 @@
     let added = 0;
     const next = playlists.map(playlist => {
       if (playlist.id !== playlistId) return playlist;
+      if (playlist.type === 'smart') return playlist;
       const existing = new Set(playlist.trackIds);
       const unique = [];
       for (const trackId of additions) {
@@ -82,7 +86,7 @@
 
   function removeTrack(playlists, playlistId, trackId, now = Date.now()) {
     return playlists.map(playlist => playlist.id === playlistId
-      ? { ...playlist, trackIds: playlist.trackIds.filter(id => id !== trackId), updatedAt: now }
+      ? (playlist.type === 'smart' ? playlist : { ...playlist, trackIds: playlist.trackIds.filter(id => id !== trackId), updatedAt: now })
       : playlist);
   }
 
@@ -94,6 +98,9 @@
       name,
       description: String(changes.description || '').trim(),
       art: Object.prototype.hasOwnProperty.call(changes || {}, 'art') ? String(changes.art || '') : String(playlist.art || ''),
+      type: changes.type === 'smart' ? 'smart' : (changes.type === 'manual' ? 'manual' : (playlist.type || 'manual')),
+      smartRules: changes.type === 'smart' || playlist.type === 'smart' ? (changes.smartRules || playlist.smartRules || null) : null,
+      trackIds: changes.type === 'smart' ? [] : playlist.trackIds,
       updatedAt: now
     } : playlist);
   }
@@ -111,6 +118,7 @@
   function moveTrack(playlists, playlistId, fromTrackId, toTrackId, now = Date.now()) {
     return playlists.map(playlist => {
       if (playlist.id !== playlistId) return playlist;
+      if (playlist.type === 'smart') return playlist;
       const from = playlist.trackIds.indexOf(fromTrackId);
       const to = playlist.trackIds.indexOf(toTrackId);
       if (from < 0 || to < 0 || from === to) return playlist;

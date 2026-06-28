@@ -42,6 +42,9 @@
 - Electron 41 tabanli ASAR paketleme, ozel macOS ikonu, DMG ve ZIP artifact'leri
 - Test/audit/HTML guvenlik denetimini birlestiren `npm run check` kapisi
 - Crossfade, 10-band EQ, ses seviyesi, seek ve gorsellestirici temeli
+- AND/OR kurallari, siralama, limit ve canli onizlemeli salt-okunur akilli playlistler
+- Kalici play/skip sayisi, son calinma ve kutuphaneye eklenme istatistikleri
+- Crossfade onceligini koruyan yerel/demo sonraki parca preload gecisi
 
 ## Siradaki urun asamalari
 

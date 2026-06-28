@@ -85,6 +85,14 @@
   .nav-item.active{color:var(--bg-dark);background:var(--accent-gradient);box-shadow:0 4px 12px rgba(0,230,118,0.25);}
   .nav-item.active .icon{color:var(--bg-dark);}
   .nav-item.playlist-drop-target,.album-card.playlist-drop-target{outline:2px solid var(--secondary);outline-offset:2px;background:rgba(150,204,255,0.12);}
+  .playlist-type-control{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(0,0,0,0.25);padding:4px;border-radius:6px;margin-bottom:14px;}
+  .playlist-type-control button{border:0;background:transparent;color:var(--on-surface-muted);padding:8px;border-radius:4px;cursor:pointer;font:inherit;font-size:12px;}
+  .playlist-type-control button.active{background:var(--surface-container-high);color:var(--on-surface);}
+  .smart-rule-row{display:grid;grid-template-columns:1.1fr 1fr 1fr 30px;gap:6px;margin-bottom:7px;align-items:center;}
+  .smart-rule-row.has-between{grid-template-columns:1.1fr 1fr 1fr 1fr 30px;}
+  #smart-playlist-editor .setting-input{width:100%;min-width:0;box-sizing:border-box;}
+  .smart-rule-row .setting-input{padding:8px;font-size:11px;}
+  .smart-preview{font-size:11px;color:var(--on-surface-variant);padding:9px;background:rgba(255,255,255,0.035);border-radius:6px;min-height:34px;margin-top:10px;}
   .nav-item .icon{margin-right:14px;font-size:20px;color:var(--on-surface-muted);transition:color 0.2s;}
   .nav-item:hover .icon{color:var(--on-surface);}
   .app-logo{font-family:'Hanken Grotesk',sans-serif;font-size:19px;font-weight:700;color:var(--on-surface);display:flex;align-items:center;gap:9px;}
@@ -480,7 +488,7 @@
 
     <!-- PLAYLISTS -->
     <div id="view-playlists" class="hidden">
-      <div class="page-hero"><div><div class="hero-title">Playlists</div><div class="hero-sub">Your curated collections</div></div><div class="hero-actions"><button class="btn btn-primary" onclick="createNewPlaylist()"><span class="icon">add</span>New Playlist</button></div></div>
+      <div class="page-hero"><div><div class="hero-title">Playlists</div><div class="hero-sub">Your curated collections</div></div><div class="hero-actions"><button class="btn btn-secondary" onclick="createNewPlaylist('smart')"><span class="icon">auto_awesome</span>Smart Playlist</button><button class="btn btn-primary" onclick="createNewPlaylist('manual')"><span class="icon">add</span>New Playlist</button></div></div>
       <div id="playlists-grid" class="album-grid"></div>
       <div class="empty hidden" id="playlists-empty"><span class="icon">queue_music</span><div class="empty-title">No playlists yet</div><div class="empty-sub">Create a playlist or connect Spotify to sync your playlists.</div></div>
     </div>
@@ -779,8 +787,9 @@
 
 <!-- Playlist Creation Modal -->
 <div id="playlist-modal" class="hidden" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);backdrop-filter:blur(5px);z-index:9999;display:flex;align-items:center;justify-content:center;">
-  <div style="background:var(--surface-container);padding:24px;border-radius:12px;width:320px;box-shadow:0 10px 40px rgba(0,0,0,0.7);border:1px solid rgba(255,255,255,0.05);">
+  <div style="background:var(--surface-container);padding:24px;border-radius:8px;width:min(700px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,0.7);border:1px solid rgba(255,255,255,0.05);">
     <div id="playlist-modal-title" style="font-size:18px;font-weight:600;margin-bottom:16px;">New Playlist</div>
+    <div class="playlist-type-control"><button id="pl-type-manual" type="button" onclick="setPlaylistModalType('manual')">Manual</button><button id="pl-type-smart" type="button" onclick="setPlaylistModalType('smart')">Smart</button></div>
     <input type="text" id="pl-name-input" placeholder="Playlist name" style="width:100%;padding:12px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);color:white;border-radius:8px;outline:none;margin-bottom:10px;font-family:'Inter',sans-serif;font-size:14px;box-sizing:border-box;">
     <textarea id="pl-description-input" placeholder="Description (optional)" rows="3" style="width:100%;padding:12px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);color:white;border-radius:8px;outline:none;margin-bottom:14px;font-family:'Inter',sans-serif;font-size:13px;box-sizing:border-box;resize:vertical;"></textarea>
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
@@ -790,6 +799,17 @@
         <button class="track-action-btn hidden" id="pl-cover-remove" type="button" title="Remove cover" onclick="removePlaylistCover()"><span class="icon">delete</span></button>
       </div>
       <input class="hidden" id="pl-cover-input" type="file" accept="image/*">
+    </div>
+    <div id="smart-playlist-editor" class="hidden" style="margin-bottom:18px;border-top:1px solid var(--border-glass);padding-top:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;"><span style="font-size:12px;font-weight:600;">Match</span><select class="setting-input" id="smart-match" onchange="updateSmartPreview()"><option value="all">All rules</option><option value="any">Any rule</option></select></div>
+      <div id="smart-rule-list"></div>
+      <button class="btn btn-secondary" type="button" onclick="addSmartRule()"><span class="icon icon-sm">add</span>Add Rule</button>
+      <div style="display:grid;grid-template-columns:1fr 130px 90px;gap:8px;margin-top:12px;">
+        <select class="setting-input" id="smart-sort-field" onchange="updateSmartPreview()"></select>
+        <select class="setting-input" id="smart-sort-direction" onchange="updateSmartPreview()"><option value="asc">Ascending</option><option value="desc">Descending</option></select>
+        <input class="setting-input" id="smart-limit" type="number" min="1" max="1000" value="100" title="Result limit" oninput="updateSmartPreview()">
+      </div>
+      <div class="smart-preview" id="smart-preview"></div>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:12px;">
       <button class="btn btn-secondary" onclick="closePlaylistModal()" style="padding:8px 16px;">Cancel</button>
@@ -831,6 +851,9 @@
 <iframe id="sc-widget" allow="autoplay" style="display:none;" src="about:blank"></iframe>
 
 <script src="playlist-manager.js"></script>
+<script src="smart-playlist.js"></script>
+<script src="playback-stats.js"></script>
+<script src="preload-coordinator.js"></script>
 <script src="audio-analyzer.js"></script>
 <script src="queue-manager.js"></script>
 <script src="local-library-store.js"></script>
@@ -875,6 +898,8 @@ const S = {
   myPlaylists: SonicGlassPlaylists.load(localStorage),
   favoriteIds: SonicGlassLibraryState.loadFavorites(localStorage),
   history: SonicGlassLibraryState.loadHistory(localStorage),
+  playbackStats: SonicGlassPlaybackStats.load(localStorage),
+  playbackSession: null,
   metadataOverrides: SonicGlassTrackMetadata.load(localStorage),
   activePlaylistId: null,
   searchQuery: '',
@@ -992,7 +1017,7 @@ document.addEventListener('dragend', clearDragState);
 
 function addTracksToPlaylist(playlistId, trackIds) {
   const playlist = S.myPlaylists.find(item => item.id === playlistId);
-  if (!playlist || !trackIds.length) return 0;
+  if (!playlist || playlist.type === 'smart' || !trackIds.length) return 0;
   const result = SonicGlassPlaylists.addTracks(S.myPlaylists, playlistId, trackIds);
   S.myPlaylists = result.playlists;
   if (result.added) {
@@ -1005,6 +1030,8 @@ function addTracksToPlaylist(playlistId, trackIds) {
 }
 
 function makePlaylistDropTarget(element, playlistId) {
+  const playlist = S.myPlaylists.find(item => item.id === playlistId);
+  if (playlist?.type === 'smart') return;
   element.title = element.title || 'Drop tracks here to add them';
   element.addEventListener('dragover', event => {
     if (!hasTrackDrag(event.dataTransfer)) return;
@@ -1030,11 +1057,33 @@ function isFavorite(trackId) {
 
 function persistLibraryState() {
   SonicGlassLibraryState.save(localStorage, S.favoriteIds, S.history);
+  S.playbackStats = SonicGlassPlaybackStats.save(localStorage, S.playbackStats);
 }
 
 function recordTrackPlay(trackId) {
   S.history = SonicGlassLibraryState.addHistory(S.history, trackId);
   persistLibraryState();
+}
+
+function syncPlaybackStats() {
+  const result = SonicGlassPlaybackStats.ensureTracks(S.playbackStats, S.tracks);
+  S.playbackStats = result.stats;
+  if (result.changed) persistLibraryState();
+}
+
+function smartPlaylistContext() {
+  syncPlaybackStats();
+  return { favoriteIds: S.favoriteIds, stats: S.playbackStats };
+}
+
+function resolvePlaylistTracks(playlist) {
+  if (!playlist) return [];
+  if (playlist.type === 'smart') return SonicGlassSmartPlaylist.resolve(S.tracks, playlist.smartRules, smartPlaylistContext());
+  return SonicGlassPlaylists.resolveTracks(playlist, S.tracks);
+}
+
+function resolvePlaylistTrackIds(playlist) {
+  return resolvePlaylistTracks(playlist).map(track => track.id);
 }
 
 function syncCurrentFavoriteUI() {
@@ -1059,10 +1108,11 @@ function renderPlaylistSidebar() {
   const section = document.getElementById('playlists-nav-section');
   section.querySelectorAll('[data-local-playlist]').forEach(node => node.remove());
   S.myPlaylists.slice(0, 8).forEach(playlist => {
+    const trackIds = resolvePlaylistTrackIds(playlist);
     const item = document.createElement('div');
     item.className = 'nav-item';
     item.dataset.localPlaylist = playlist.id;
-    item.innerHTML = `<span class="icon icon-sm">queue_music</span><span>${escapeHtml(playlist.name)}</span><span class="src-badge">${playlist.trackIds.length}</span>`;
+    item.innerHTML = `<span class="icon icon-sm">${playlist.type === 'smart' ? 'auto_awesome' : 'queue_music'}</span><span>${escapeHtml(playlist.name)}</span><span class="src-badge">${trackIds.length}</span>`;
     item.addEventListener('click', () => openPlaylist(playlist.id));
     makePlaylistDropTarget(item, playlist.id);
     section.appendChild(item);
@@ -1088,7 +1138,7 @@ function deletePlaylist(event, playlistId) {
 function openPlaylistPicker(trackId) {
   const list = document.getElementById('playlist-picker-list');
   list.innerHTML = '';
-  S.myPlaylists.forEach(playlist => {
+  S.myPlaylists.filter(playlist => playlist.type !== 'smart').forEach(playlist => {
     const contains = playlist.trackIds.includes(trackId);
     const button = document.createElement('button');
     button.className = 'btn btn-secondary';
@@ -1104,6 +1154,7 @@ function openPlaylistPicker(trackId) {
     });
     list.appendChild(button);
   });
+  if (!list.children.length) list.innerHTML = '<div class="empty-sub" style="padding:12px;">Create a manual playlist to add tracks.</div>';
   document.getElementById('playlist-picker-modal').classList.remove('hidden');
 }
 
@@ -1111,17 +1162,20 @@ function closePlaylistPicker() {
   document.getElementById('playlist-picker-modal').classList.add('hidden');
 }
 
-function createNewPlaylist() {
+function createNewPlaylist(type = 'manual') {
   const modal = document.getElementById('playlist-modal');
   const input = document.getElementById('pl-name-input');
   modal.classList.remove('hidden');
   S.editingPlaylistId = null;
+  S.playlistModalType = type === 'smart' ? 'smart' : 'manual';
   document.getElementById('playlist-modal-title').textContent = 'New Playlist';
   document.getElementById('playlist-submit-btn').textContent = 'Create';
   input.value = '';
   document.getElementById('pl-description-input').value = '';
   S.pendingPlaylistArt = '';
   renderPlaylistCoverPreview();
+  setPlaylistModalType(S.playlistModalType);
+  loadSmartRulesEditor(SonicGlassSmartPlaylist.defaultRules());
   setTimeout(() => input.focus(), 100);
 }
 
@@ -1130,14 +1184,132 @@ function editPlaylist(event, playlistId) {
   const playlist = S.myPlaylists.find(item => item.id === playlistId);
   if (!playlist) return;
   S.editingPlaylistId = playlistId;
+  S.playlistModalType = playlist.type === 'smart' ? 'smart' : 'manual';
   document.getElementById('playlist-modal-title').textContent = 'Edit Playlist';
   document.getElementById('playlist-submit-btn').textContent = 'Save';
   document.getElementById('pl-name-input').value = playlist.name;
   document.getElementById('pl-description-input').value = playlist.description || '';
   S.pendingPlaylistArt = playlist.art || '';
   renderPlaylistCoverPreview();
+  setPlaylistModalType(S.playlistModalType, true);
+  loadSmartRulesEditor(playlist.smartRules || SonicGlassSmartPlaylist.defaultRules());
   document.getElementById('playlist-modal').classList.remove('hidden');
   setTimeout(() => document.getElementById('pl-name-input').focus(), 100);
+}
+
+const SMART_FIELD_LABELS = {
+  title:'Title', artist:'Artist', album:'Album', genre:'Genre', year:'Year', duration:'Duration (seconds)', bpm:'BPM', key:'Key',
+  favorite:'Favorite', source:'Source', playCount:'Play count', skipCount:'Skip count', lastPlayed:'Last played', dateAdded:'Date added'
+};
+
+function smartOperatorsForField(field) {
+  if (field === 'favorite' || field === 'source') return ['equals'];
+  if (field === 'lastPlayed' || field === 'dateAdded') return ['before','after','between'];
+  if (['year','duration','bpm','playCount','skipCount'].includes(field)) return ['equals','greater','less','between'];
+  return ['contains','equals'];
+}
+
+function setPlaylistModalType(type, lock = false) {
+  S.playlistModalType = type === 'smart' ? 'smart' : 'manual';
+  document.getElementById('pl-type-manual').classList.toggle('active', S.playlistModalType === 'manual');
+  document.getElementById('pl-type-smart').classList.toggle('active', S.playlistModalType === 'smart');
+  document.getElementById('pl-type-manual').disabled = lock;
+  document.getElementById('pl-type-smart').disabled = lock;
+  document.getElementById('smart-playlist-editor').classList.toggle('hidden', S.playlistModalType !== 'smart');
+  updateSmartPreview();
+}
+
+function createSmartRuleRow(term = {}) {
+  const row = document.createElement('div');
+  row.className = 'smart-rule-row';
+  const field = document.createElement('select');
+  field.className = 'setting-input smart-field';
+  SonicGlassSmartPlaylist.FIELDS.forEach(value => field.add(new Option(SMART_FIELD_LABELS[value], value)));
+  field.value = SonicGlassSmartPlaylist.FIELDS.includes(term.field) ? term.field : 'title';
+  const operator = document.createElement('select');
+  operator.className = 'setting-input smart-operator';
+  const value = document.createElement('input');
+  value.className = 'setting-input smart-value';
+  const value2 = document.createElement('input');
+  value2.className = 'setting-input smart-value2';
+  const remove = document.createElement('button');
+  remove.className = 'track-action-btn';
+  remove.type = 'button';
+  remove.title = 'Remove rule';
+  remove.innerHTML = '<span class="icon">close</span>';
+  row.append(field, operator, value, value2, remove);
+
+  const configure = () => {
+    const operators = smartOperatorsForField(field.value);
+    const previous = operator.value;
+    operator.innerHTML = '';
+    operators.forEach(name => operator.add(new Option(name.charAt(0).toUpperCase() + name.slice(1), name)));
+    operator.value = operators.includes(previous) ? previous : operators[0];
+    const dateField = ['lastPlayed','dateAdded'].includes(field.value);
+    const favoriteField = field.value === 'favorite';
+    value.type = dateField ? 'date' : (favoriteField ? 'text' : 'text');
+    value.placeholder = favoriteField ? 'true / false' : 'Value';
+    value2.type = dateField ? 'date' : 'text';
+    value2.placeholder = 'Maximum';
+    value2.classList.toggle('hidden', operator.value !== 'between');
+    row.classList.toggle('has-between', operator.value === 'between');
+    updateSmartPreview();
+  };
+  field.addEventListener('change', configure);
+  operator.addEventListener('change', () => { value2.classList.toggle('hidden', operator.value !== 'between'); row.classList.toggle('has-between', operator.value === 'between'); updateSmartPreview(); });
+  value.addEventListener('input', updateSmartPreview);
+  value2.addEventListener('input', updateSmartPreview);
+  remove.addEventListener('click', () => { row.remove(); if (!document.querySelector('.smart-rule-row')) addSmartRule(); updateSmartPreview(); });
+  configure();
+  operator.value = smartOperatorsForField(field.value).includes(term.operator) ? term.operator : operator.value;
+  value.value = term.value ?? '';
+  value2.value = term.value2 ?? '';
+  value2.classList.toggle('hidden', operator.value !== 'between');
+  row.classList.toggle('has-between', operator.value === 'between');
+  return row;
+}
+
+function addSmartRule(term) {
+  const list = document.getElementById('smart-rule-list');
+  if (list.children.length >= 20) return showToast('Smart playlists support up to 20 rules', 'info');
+  list.appendChild(createSmartRuleRow(term));
+  updateSmartPreview();
+}
+
+function loadSmartRulesEditor(rules) {
+  const normalized = SonicGlassSmartPlaylist.normalizeRules(rules);
+  const sort = document.getElementById('smart-sort-field');
+  if (!sort.options.length) SonicGlassSmartPlaylist.FIELDS.forEach(value => sort.add(new Option('Sort: ' + SMART_FIELD_LABELS[value], value)));
+  document.getElementById('smart-match').value = normalized.match;
+  document.getElementById('smart-sort-field').value = normalized.sort.field;
+  document.getElementById('smart-sort-direction').value = normalized.sort.direction;
+  document.getElementById('smart-limit').value = normalized.limit;
+  const list = document.getElementById('smart-rule-list');
+  list.innerHTML = '';
+  normalized.terms.forEach(addSmartRule);
+  updateSmartPreview();
+}
+
+function readSmartRulesFromModal() {
+  return SonicGlassSmartPlaylist.normalizeRules({
+    match: document.getElementById('smart-match').value,
+    terms: [...document.querySelectorAll('.smart-rule-row')].map(row => ({
+      field: row.querySelector('.smart-field').value,
+      operator: row.querySelector('.smart-operator').value,
+      value: row.querySelector('.smart-value').value,
+      value2: row.querySelector('.smart-value2').value
+    })),
+    sort: { field: document.getElementById('smart-sort-field').value, direction: document.getElementById('smart-sort-direction').value },
+    limit: document.getElementById('smart-limit').value
+  });
+}
+
+function updateSmartPreview() {
+  const preview = document.getElementById('smart-preview');
+  if (!preview || S.playlistModalType !== 'smart' || !document.querySelector('.smart-rule-row')) return;
+  const matches = SonicGlassSmartPlaylist.resolve(S.tracks, readSmartRulesFromModal(), smartPlaylistContext());
+  const names = matches.slice(0, 3).map(track => escapeHtml(track.title)).join(' · ');
+  preview.innerHTML = `<strong>${matches.length} matching track${matches.length === 1 ? '' : 's'}</strong>${names ? `<div style="margin-top:4px;">${names}</div>` : ''}`;
 }
 
 function closePlaylistModal() {
@@ -1200,11 +1372,12 @@ function submitPlaylistModal() {
   const name = document.getElementById('pl-name-input').value.trim();
   const description = document.getElementById('pl-description-input').value.trim();
   if (name) {
+    const smartRules = S.playlistModalType === 'smart' ? readSmartRulesFromModal() : null;
     if (S.editingPlaylistId) {
-      S.myPlaylists = SonicGlassPlaylists.update(S.myPlaylists, S.editingPlaylistId, { name, description, art: S.pendingPlaylistArt });
+      S.myPlaylists = SonicGlassPlaylists.update(S.myPlaylists, S.editingPlaylistId, { name, description, art: S.pendingPlaylistArt, type: S.playlistModalType, smartRules });
     } else {
       const result = SonicGlassPlaylists.create(S.myPlaylists, name);
-      S.myPlaylists = SonicGlassPlaylists.update(result.playlists, result.playlist.id, { name, description, art: S.pendingPlaylistArt });
+      S.myPlaylists = SonicGlassPlaylists.update(result.playlists, result.playlist.id, { name, description, art: S.pendingPlaylistArt, type: S.playlistModalType, smartRules });
     }
     if (!persistPlaylists()) return;
     if (S.view === 'playlists') renderPlaylists(); else renderLibrary();
@@ -1241,9 +1414,10 @@ function renderMyPlaylists() {
   filteredPlaylists.forEach(pl => {
     const div = document.createElement('div');
     div.className = 'album-card';
-    const firstTrack = pl.trackIds.map(id => S.tracks.find(track => track.id === id)).find(Boolean);
+    const resolvedTrackIds = resolvePlaylistTrackIds(pl);
+    const firstTrack = resolvedTrackIds.map(id => S.tracks.find(track => track.id === id)).find(Boolean);
     const art = pl.art || firstTrack?.art || '';
-    div.innerHTML = `<div class="playlist-card-art" style="width:100%;aspect-ratio:1;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;border-radius:8px;margin-bottom:12px;position:relative;overflow:hidden;"><div style="position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:1;"><button class="track-action-btn playlist-edit-btn" title="Edit playlist"><span class="icon">edit</span></button><button class="track-action-btn playlist-delete-btn" title="Delete playlist"><span class="icon">delete</span></button></div></div><div class="album-title">${escapeHtml(pl.name)}</div><div class="album-artist">${pl.trackIds.length} tracks${pl.description ? ' · ' + escapeHtml(pl.description) : ''}</div>`;
+    div.innerHTML = `<div class="playlist-card-art" style="width:100%;aspect-ratio:1;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;border-radius:8px;margin-bottom:12px;position:relative;overflow:hidden;"><div style="position:absolute;left:8px;top:8px;z-index:1;">${pl.type === 'smart' ? '<span class="source-chip" style="background:rgba(150,204,255,0.2);color:var(--secondary);">SMART</span>' : ''}</div><div style="position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:1;"><button class="track-action-btn playlist-edit-btn" title="Edit playlist"><span class="icon">edit</span></button><button class="track-action-btn playlist-delete-btn" title="Delete playlist"><span class="icon">delete</span></button></div></div><div class="album-title">${escapeHtml(pl.name)}</div><div class="album-artist">${resolvedTrackIds.length} tracks${pl.description ? ' · ' + escapeHtml(pl.description) : ''}</div>`;
     const artContainer = div.querySelector('.playlist-card-art');
     const addFallbackArt = () => artContainer.insertAdjacentHTML('afterbegin', '<span class="icon" style="font-size:48px;color:var(--on-surface-muted);">queue_music</span>');
     if (art) {
@@ -1258,7 +1432,7 @@ function renderMyPlaylists() {
     }
     div.querySelector('.playlist-edit-btn').addEventListener('click', event => editPlaylist(event, pl.id));
     div.querySelector('.playlist-delete-btn').addEventListener('click', event => deletePlaylist(event, pl.id));
-    makePlaylistDropTarget(div, pl.id);
+    if (pl.type !== 'smart') makePlaylistDropTarget(div, pl.id);
     div.draggable = !query;
     div.addEventListener('dragstart', event => event.dataTransfer.setData('application/x-sonicglass-playlist', pl.id));
     div.addEventListener('dragover', event => {
@@ -1284,6 +1458,7 @@ function renderMyPlaylists() {
 //  RENDER LIBRARY
 // ================================================================
 function renderLibrary() {
+  syncPlaybackStats();
   const list = document.getElementById('track-list');
   const grid = document.getElementById('grid-view');
   list.innerHTML = '';
@@ -1298,7 +1473,7 @@ function renderLibrary() {
   if (S.activePlaylistId) {
     const pl = S.myPlaylists.find(x => x.id === S.activePlaylistId);
     if (pl) {
-      filteredIndices = pl.trackIds.map(id => S.tracks.findIndex(track => track.id === id)).filter(index => index >= 0);
+      filteredIndices = resolvePlaylistTrackIds(pl).map(id => S.tracks.findIndex(track => track.id === id)).filter(index => index >= 0);
       document.getElementById('lib-title').textContent = pl.name;
     }
   } else {
@@ -1337,7 +1512,7 @@ function renderLibrary() {
   const activePlaylist = S.myPlaylists.find(item => item.id === S.activePlaylistId);
   document.getElementById('lib-sub').textContent = filteredIndices.length + ' tracks' + (activePlaylist?.description ? ' · ' + activePlaylist.description : '');
   const contextTrackIds = filteredIndices.map(i => S.tracks[i].id);
-  document.getElementById('analyze-playlist-btn').classList.toggle('hidden', !S.activePlaylistId);
+  document.getElementById('analyze-playlist-btn').classList.toggle('hidden', !S.activePlaylistId || activePlaylist?.type === 'smart');
   document.getElementById('play-all-label').textContent = S.activePlaylistId ? 'Play Playlist' : 'Play All';
   filteredIndices.forEach((i) => {
     const t = S.tracks[i];
@@ -1367,8 +1542,8 @@ function renderLibrary() {
         </button>
       </td>`;
     tr.addEventListener('click', () => loadTrack(i, contextTrackIds));
-    makeTrackDraggable(tr, [t.id], S.activePlaylistId || '');
-    const canReorderPlaylist = Boolean(S.activePlaylistId && !S.searchQuery && S.filterTab === 'all' && S.sortMethod === 'default');
+    makeTrackDraggable(tr, [t.id], activePlaylist?.type === 'smart' ? '' : (S.activePlaylistId || ''));
+    const canReorderPlaylist = Boolean(S.activePlaylistId && activePlaylist?.type !== 'smart' && !S.searchQuery && S.filterTab === 'all' && S.sortMethod === 'default');
     if (canReorderPlaylist) {
       tr.addEventListener('dragover', event => {
         const payload = readTrackDragData(event.dataTransfer);
@@ -1399,7 +1574,7 @@ function renderLibrary() {
       <div class="card-title">${t.title}</div>
       <div class="card-artist">${t.artist}</div>`;
     card.addEventListener('click', () => loadTrack(i, contextTrackIds));
-    makeTrackDraggable(card, [t.id], S.activePlaylistId || '');
+    makeTrackDraggable(card, [t.id], activePlaylist?.type === 'smart' ? '' : (S.activePlaylistId || ''));
     grid.appendChild(card);
   });
   renderQueue();
@@ -1530,12 +1705,14 @@ function renderQueue() {
       if (!Number.isInteger(from)) return;
       clearDragState();
       S.queue = SonicGlassQueue.move(S.queue, from, queueIndex);
+      scheduleNextPreload();
       renderQueue();
       scheduleSessionSave();
     });
     item.querySelector('[data-remove-queue]')?.addEventListener('click', event => {
       event.stopPropagation();
       S.queue = SonicGlassQueue.remove(S.queue, queueIndex);
+      scheduleNextPreload();
       renderQueue();
       scheduleSessionSave();
     });
@@ -1546,6 +1723,7 @@ function renderQueue() {
 function clearUpcomingQueue() {
   const currentId = SonicGlassQueue.current(S.queue);
   S.queue = currentId ? SonicGlassQueue.create([currentId], currentId) : SonicGlassQueue.create();
+  cancelPreload();
   renderQueue();
   scheduleSessionSave();
   showToast('Upcoming queue cleared', 'playlist_remove');
@@ -1553,7 +1731,7 @@ function clearUpcomingQueue() {
 
 function playCurrentContext() {
   const playlist = S.activePlaylistId ? S.myPlaylists.find(item => item.id === S.activePlaylistId) : null;
-  const ids = playlist ? playlist.trackIds.filter(id => S.tracks.some(track => track.id === id)) : S.tracks.map(track => track.id);
+  const ids = playlist ? resolvePlaylistTrackIds(playlist) : S.tracks.map(track => track.id);
   if (!ids.length) return showToast('No playable tracks', 'error');
   const index = S.tracks.findIndex(track => track.id === ids[0]);
   loadTrack(index, ids);
@@ -1576,6 +1754,78 @@ let preampNode = null;
 let masterGainNode = null;
 let analyserNode = null;
 let crossfadeTimer = null;
+let preloadState = SonicGlassPreload.create();
+
+function trackSourceUrl(track) {
+  return track?.src === 'local' ? (track.fileUrl || '') : (track?.src === 'demo' ? (track.demoUrl || '') : '');
+}
+
+function cancelPreload() {
+  const generation = preloadState.generation;
+  preloadState = SonicGlassPreload.cancel(preloadState);
+  [audioA, audioB].filter(Boolean).forEach(audio => {
+    if (audio.preloadGeneration === generation && audio !== (activeAudio === 'A' ? audioA : audioB)) {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      audio.preloadGeneration = 0;
+    }
+  });
+}
+
+function nextQueuedTrack() {
+  if (S.repeat === 'one' || S.queue.position < 0 || !S.queue.trackIds.length) return null;
+  const nextPosition = S.queue.position < S.queue.trackIds.length - 1 ? S.queue.position + 1 : (S.repeat === 'all' ? 0 : -1);
+  if (nextPosition < 0) return null;
+  const id = S.queue.trackIds[nextPosition];
+  return S.tracks.find(track => track.id === id) || null;
+}
+
+function scheduleNextPreload() {
+  if (!audioA || !audioB) return;
+  const next = nextQueuedTrack();
+  const src = trackSourceUrl(next);
+  const shuffle = document.getElementById('shuffle-btn')?.classList.contains('active');
+  if (!SonicGlassPreload.isEligible({ autoCrossfade: S.settings.crossfade, repeat: S.repeat, shuffle, nextTrack: next, src })) return cancelPreload();
+  if ((preloadState.status === 'loading' || preloadState.status === 'ready') && preloadState.trackId === next.id && preloadState.src === src) return;
+  cancelPreload();
+  const inactive = activeAudio === 'A' ? audioB : audioA;
+  preloadState = SonicGlassPreload.begin(preloadState, next.id, src);
+  inactive.pause();
+  inactive.preload = 'auto';
+  inactive.preloadGeneration = preloadState.generation;
+  inactive.src = src;
+  inactive.load();
+}
+
+function finishPlaybackSession(manual = false) {
+  if (!S.playbackSession) return;
+  const audio = activeAudio === 'A' ? audioA : audioB;
+  const sessionTrack = S.tracks.find(track => track.id === S.playbackSession.trackId);
+  const usesHtmlAudio = ['local','demo','sc'].includes(sessionTrack?.src);
+  const duration = usesHtmlAudio ? (audio?.duration || sessionTrack?.secs || 0) : (sessionTrack?.secs || 0);
+  const currentTime = usesHtmlAudio ? (audio?.currentTime || 0) : (S.progress * duration);
+  const result = SonicGlassPlaybackStats.finish(S.playbackStats, S.playbackSession, {
+    currentTime,
+    duration,
+    manual
+  });
+  S.playbackStats = result.stats;
+  S.playbackSession = result.session;
+  if (result.counted) recordTrackPlay(S.playbackSession.trackId);
+  if (result.counted || result.skipped) persistLibraryState();
+}
+
+function advancePlaybackSession(currentTime, duration) {
+  if (!S.playbackSession) return;
+  const result = SonicGlassPlaybackStats.advance(S.playbackStats, S.playbackSession, currentTime, duration);
+  S.playbackStats = result.stats;
+  S.playbackSession = result.session;
+  if (result.counted) {
+    recordTrackPlay(S.playbackSession.trackId);
+    persistLibraryState();
+  }
+}
 
 function normalizationGainForTrack(track) {
   if (!S.settings.normalization || !Number.isFinite(track?.gainDb)) return 1;
@@ -1654,10 +1904,14 @@ function initAudioEngine() {
   analyserNode.connect(audioCtx.destination);
   
   // Audio events
-  const onEnded = () => {
+  const onEnded = event => {
+    if (event.target !== (activeAudio === 'A' ? audioA : audioB)) return;
+    const endedAudio = activeAudio === 'A' ? audioA : audioB;
+    advancePlaybackSession(endedAudio?.duration || 0, endedAudio?.duration || 0);
     if (S.repeat === 'one') {
       const curAudio = activeAudio === 'A' ? audioA : audioB;
       curAudio.currentTime = 0;
+      S.playbackSession = SonicGlassPlaybackStats.createSession(S.tracks[S.trackIdx]?.id);
       curAudio.play();
     } else {
       nextTrack('auto');
@@ -1666,6 +1920,11 @@ function initAudioEngine() {
   audioA.addEventListener('ended', onEnded);
   audioB.addEventListener('ended', onEnded);
   const onAudioError = event => {
+    if (event.target.preloadGeneration && event.target !== (activeAudio === 'A' ? audioA : audioB)) {
+      if (event.target.preloadGeneration === preloadState.generation) preloadState = SonicGlassPreload.cancel(preloadState);
+      event.target.preloadGeneration = 0;
+      return;
+    }
     if (event.target !== (activeAudio === 'A' ? audioA : audioB)) return;
     const track = S.tracks[S.trackIdx];
     if (track) track.playbackStatus = 'error';
@@ -1677,6 +1936,12 @@ function initAudioEngine() {
   };
   audioA.addEventListener('error', onAudioError);
   audioB.addEventListener('error', onAudioError);
+  const onPreloadReady = event => {
+    if (!event.target.preloadGeneration) return;
+    preloadState = SonicGlassPreload.ready(preloadState, event.target.preloadGeneration);
+  };
+  audioA.addEventListener('canplay', onPreloadReady);
+  audioB.addEventListener('canplay', onPreloadReady);
 
   const onTimeUpdate = (e) => {
     const curAudio = activeAudio === 'A' ? audioA : audioB;
@@ -1684,6 +1949,7 @@ function initAudioEngine() {
     if (!curAudio.duration) return;
     const current = curAudio.currentTime;
     const duration = curAudio.duration;
+    advancePlaybackSession(current, duration);
     S.progress = current / duration;
     setProg(S.progress);
     document.getElementById('cur-time').textContent = fmtTime(Math.floor(current));
@@ -1720,11 +1986,13 @@ function initAudioEngine() {
 
 async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode = 'direct') {
   if (!Number.isInteger(idx) || !S.tracks[idx]) return;
+  const nextTrackId = S.tracks[idx].id;
+  if (S.playbackSession?.trackId && S.playbackSession.trackId !== nextTrackId) finishPlaybackSession(autoplay && transitionMode !== 'auto');
   const requestId = trackLoadGate.begin();
   S.trackIdx = idx;
   const t = S.tracks[idx];
   S.loadedTrackId = t.id;
-  if (Array.isArray(contextTrackIds)) S.queue = SonicGlassQueue.create(contextTrackIds, t.id);
+  if (Array.isArray(contextTrackIds)) { cancelPreload(); S.queue = SonicGlassQueue.create(contextTrackIds, t.id); }
   else if (!S.queue.trackIds.includes(t.id)) S.queue = SonicGlassQueue.create(S.tracks.map(track => track.id), t.id);
   else S.queue.position = S.queue.trackIds.indexOf(t.id);
   // Update UI
@@ -1733,7 +2001,7 @@ async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode =
   document.getElementById('np-title').textContent = t.title;
   document.getElementById('np-artist').textContent = t.artist + (t.album ? ' · ' + t.album : '');
   syncCurrentFavoriteUI();
-  if (autoplay) recordTrackPlay(t.id);
+  S.playbackSession = SonicGlassPlaybackStats.createSession(t.id);
   if (t.art) {
     document.getElementById('np-art').src = t.art;
     document.getElementById('player-thumb').src = t.art;
@@ -1780,7 +2048,8 @@ async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode =
       activeAudio = activeAudio === 'A' ? 'B' : 'A';
       const curAudio = activeAudio === 'A' ? audioA : audioB;
       const curGain = activeAudio === 'A' ? gainA : gainB;
-      curAudio.pause();
+      const usePreloaded = SonicGlassPreload.canUse(preloadState, t.id, srcUrl, { transitionMode, autoCrossfade: S.settings.crossfade });
+      if (!usePreloaded) curAudio.pause();
       const normalizationGain = normalizationGainForTrack(t);
       curAudio.normalizationGain = normalizationGain;
       curAudio.hasTriggeredCrossfade = false;
@@ -1812,8 +2081,14 @@ async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode =
         curGain.gain.setValueAtTime(normalizationGain, audioCtx.currentTime);
       }
       
-      curAudio.src = srcUrl;
-      curAudio.load();
+      if (usePreloaded) {
+        curAudio.preloadGeneration = 0;
+        preloadState = SonicGlassPreload.cancel(preloadState);
+      } else {
+        curAudio.preloadGeneration = 0;
+        curAudio.src = srcUrl;
+        curAudio.load();
+      }
       
       // Analyze BPM if not present
       if ((!t.bpm || t.moodBar?.length !== 1000) && (t.src === 'local' || t.src === 'demo' || t.src === 'sc')) {
@@ -1821,6 +2096,7 @@ async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode =
       }
       
       if (S.playing || autoplay) play();
+      scheduleNextPreload();
     }
   }
 
@@ -1861,6 +2137,7 @@ function startProgress() {
     S.progress = Math.min(1, S.progress + 1 / total);
     setProg(S.progress);
     const cur = Math.floor(S.progress * total);
+    advancePlaybackSession(cur, total);
     document.getElementById('cur-time').textContent = fmtTime(cur);
     if (S.progress >= 1) { stopProgress(); if (S.repeat === 'one') { S.progress = 0; startProgress(); } else nextTrack('auto'); }
   }, 1000);
@@ -1905,6 +2182,7 @@ function seekBy(seconds) {
   const track = S.tracks[S.trackIdx];
   if (!track) return;
   const audio = activeAudio === 'A' ? audioA : audioB;
+  cancelPreload();
   if (audio?.duration) audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + seconds));
   else {
     S.progress = Math.max(0, Math.min(0.999, S.progress + seconds / (track.secs || 225)));
@@ -1923,7 +2201,7 @@ function initializeMediaSession() {
     seekforward: details => seekBy(details.seekOffset || 10),
     seekto: details => {
       const audio = activeAudio === 'A' ? audioA : audioB;
-      if (audio?.duration && Number.isFinite(details.seekTime)) audio.currentTime = Math.min(audio.duration, details.seekTime);
+      if (audio?.duration && Number.isFinite(details.seekTime)) { cancelPreload(); audio.currentTime = Math.min(audio.duration, details.seekTime); }
     }
   };
   Object.entries(handlers).forEach(([action, handler]) => {
@@ -2072,16 +2350,19 @@ function cycleRepeat(btn) {
   else { btn.classList.add('active'); ic.textContent = 'repeat_one'; }
   showToast('Repeat: ' + S.repeat, 'repeat');
   btn.setAttribute('aria-pressed', String(S.repeat !== 'none'));
+  scheduleNextPreload();
 }
 
 function toggleShuffle(button) {
   button.classList.toggle('active');
   button.setAttribute('aria-pressed', String(button.classList.contains('active')));
   showToast(button.classList.contains('active') ? 'Shuffle on' : 'Shuffle off', 'shuffle');
+  scheduleNextPreload();
 }
 
 // Progress click
 document.getElementById('prog-track').addEventListener('click', e => {
+  cancelPreload();
   const r = e.currentTarget.getBoundingClientRect();
   S.progress = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
   setProg(S.progress);
@@ -2146,7 +2427,8 @@ function openTrackMenu(e, idx) {
   e.stopPropagation();
   activeMenuIdx = idx;
   const menu = document.getElementById('track-menu');
-  document.getElementById('remove-from-playlist-action').classList.toggle('hidden', !S.activePlaylistId);
+  const activePlaylist = S.myPlaylists.find(playlist => playlist.id === S.activePlaylistId);
+  document.getElementById('remove-from-playlist-action').classList.toggle('hidden', !S.activePlaylistId || activePlaylist?.type === 'smart');
   document.getElementById('edit-metadata-action').classList.toggle('hidden', S.tracks[idx]?.src !== 'local');
   const rect = e.currentTarget.getBoundingClientRect();
   menu.style.top = rect.bottom + 5 + 'px';
@@ -2162,6 +2444,7 @@ function handleMenuAction(action) {
   if (action === 'play_next') {
     if (!S.queue.trackIds.length) S.queue = SonicGlassQueue.create(S.tracks.map(track => track.id), S.tracks[S.trackIdx]?.id);
     S.queue = SonicGlassQueue.playNext(S.queue, t.id);
+    scheduleNextPreload();
     renderQueue();
     scheduleSessionSave();
     showToast('Added to Queue', 'playlist_play');
@@ -2341,6 +2624,7 @@ function toggleCrossfadeSetting(mode) {
   });
   syncCrossfadeUI();
   persistSession();
+  scheduleNextPreload();
 }
 
 function syncCrossfadeUI() {

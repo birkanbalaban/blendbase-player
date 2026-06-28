@@ -26,6 +26,17 @@ test('loads legacy object tracks and survives invalid storage', () => {
   assert.deepEqual(Playlists.load({ getItem: () => '{bad' }), []);
 });
 
+test('migrates manual playlists and keeps smart playlists read only', () => {
+  const legacy = Playlists.normalizePlaylist({ id: 'old', name: 'Legacy', tracks: [{ id: 'a' }] });
+  assert.equal(legacy.type, 'manual');
+  assert.deepEqual(legacy.trackIds, ['a']);
+  const smart = Playlists.normalizePlaylist({ id: 'smart', name: 'Smart', type: 'smart', trackIds: ['a'], smartRules: { match: 'all', terms: [] } });
+  assert.equal(smart.type, 'smart');
+  assert.deepEqual(smart.trackIds, []);
+  assert.equal(Playlists.addTrack([smart], 'smart', 'b').changed, false);
+  assert.deepEqual(Playlists.removeTrack([smart], 'smart', 'a'), [smart]);
+});
+
 test('updates playlist metadata and reorders tracks', () => {
   const playlist = { id: 'p1', name: 'Old', description: '', art: '', trackIds: ['a', 'b', 'c'], createdAt: 1, updatedAt: 1 };
   const updated = Playlists.update([playlist], 'p1', { name: 'Night Set', description: 'Late session' }, 20);

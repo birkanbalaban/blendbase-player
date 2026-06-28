@@ -1,0 +1,92 @@
+const { app, BrowserWindow } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const screenshotPath = process.env.SONICGLASS_SMOKE_SCREENSHOT || path.join(root, 'release', 'smart-playlist-smoke.png');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+function wavBase64(frequency) {
+  const rate = 8000, seconds = 1.2, samples = Math.floor(rate * seconds);
+  const buffer = Buffer.alloc(44 + samples * 2);
+  buffer.write('RIFF', 0); buffer.writeUInt32LE(36 + samples * 2, 4); buffer.write('WAVEfmt ', 8);
+  buffer.writeUInt32LE(16, 16); buffer.writeUInt16LE(1, 20); buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(rate, 24); buffer.writeUInt32LE(rate * 2, 28); buffer.writeUInt16LE(2, 32); buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36); buffer.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i++) buffer.writeInt16LE(Math.round(Math.sin(2 * Math.PI * frequency * i / rate) * 5000), 44 + i * 2);
+  return buffer.toString('base64');
+}
+
+async function run() {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    show: false,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      backgroundThrottling: false,
+      preload: path.join(root, 'empty-preload.js')
+    }
+  });
+  await win.loadFile(path.join(root, 'index.html'));
+  const opened = await win.webContents.executeJavaScript(`(() => {
+    navigateTo('playlists');
+    createNewPlaylist('smart');
+    document.getElementById('bg-canvas').style.display = 'none';
+    document.getElementById('playlist-modal').style.backdropFilter = 'none';
+    return {
+      modalVisible: !document.getElementById('playlist-modal').classList.contains('hidden'),
+      editorVisible: !document.getElementById('smart-playlist-editor').classList.contains('hidden'),
+      ruleCount: document.querySelectorAll('.smart-rule-row').length,
+      preview: document.getElementById('smart-preview').textContent,
+      errors: []
+    };
+  })()`);
+  if (!opened.modalVisible || !opened.editorVisible || opened.ruleCount !== 1 || !/matching track/.test(opened.preview)) throw new Error(`Smart editor smoke failed: ${JSON.stringify(opened)}`);
+  await new Promise(resolve => setTimeout(resolve, 150));
+  fs.mkdirSync(path.dirname(screenshotPath), { recursive: true });
+  fs.writeFileSync(screenshotPath, (await win.webContents.capturePage()).toPNG());
+  const created = await win.webContents.executeJavaScript(`(() => {
+    document.getElementById('pl-name-input').value = 'Fast House';
+    document.querySelector('.smart-field').value = 'source';
+    document.querySelector('.smart-field').dispatchEvent(new Event('change'));
+    document.querySelector('.smart-operator').value = 'equals';
+    document.querySelector('.smart-value').value = 'demo';
+    submitPlaylistModal();
+    const playlist = S.myPlaylists.find(item => item.name === 'Fast House');
+    openPlaylist(playlist.id);
+    return {
+      type: playlist.type,
+      storedTrackCount: playlist.trackIds.length,
+      resolvedTrackCount: resolvePlaylistTrackIds(playlist).length,
+      renderedRows: document.querySelectorAll('#track-list tr').length,
+      preloadEligible: SonicGlassPreload.isEligible({ autoCrossfade:false, repeat:'none', shuffle:false, nextTrack:{src:'demo'}, src:'https://example.test/audio.mp3' })
+    };
+  })()`);
+  if (created.type !== 'smart' || created.storedTrackCount !== 0 || created.resolvedTrackCount !== 5 || created.renderedRows !== 5 || !created.preloadEligible) throw new Error(`Smart playlist smoke failed: ${JSON.stringify(created)}`);
+  const sources = [wavBase64(220), wavBase64(330)];
+  await win.webContents.executeJavaScript(`(() => {
+    const toBlobUrl = encoded => URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], { type:'audio/wav' }));
+    S.settings.crossfade = false;
+    S.tracks = [
+      { id:'smoke-1', title:'Smoke One', artist:'Test', album:'Test', src:'local', fileUrl:toBlobUrl(${JSON.stringify(sources[0])}), secs:1.2, dur:'0:01', bpm:120, moodBar:Array.from({length:1000},()=>[40,80,120]) },
+      { id:'smoke-2', title:'Smoke Two', artist:'Test', album:'Test', src:'local', fileUrl:toBlobUrl(${JSON.stringify(sources[1])}), secs:1.2, dur:'0:01', bpm:120, moodBar:Array.from({length:1000},()=>[40,80,120]) }
+    ];
+    loadTrack(0, ['smoke-1','smoke-2']);
+  })()`);
+  await new Promise(resolve => setTimeout(resolve, 500));
+  const preloaded = await win.webContents.executeJavaScript(`({ status:preloadState.status, trackId:preloadState.trackId })`);
+  await win.webContents.executeJavaScript(`(() => { const audio = activeAudio === 'A' ? audioA : audioB; audio.dispatchEvent(new Event('ended')); })()`);
+  await new Promise(resolve => setTimeout(resolve, 300));
+  const transitioned = await win.webContents.executeJavaScript(`(() => { const audio = activeAudio === 'A' ? audioA : audioB; return { loadedTrackId:S.loadedTrackId, activeSourceIsBlob:audio.src.startsWith('blob:'), currentTime:audio.currentTime, duration:audio.duration, paused:audio.paused, playing:S.playing }; })()`);
+  if (!['loading','ready'].includes(preloaded.status) || preloaded.trackId !== 'smoke-2' || transitioned.loadedTrackId !== 'smoke-2') throw new Error(`Preload playback smoke failed: ${JSON.stringify({ preloaded, transitioned })}`);
+  console.log(JSON.stringify({ opened, created, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
+  win.destroy();
+}
+
+app.whenReady().then(run).then(() => app.quit()).catch(error => {
+  console.error(error.stack || error);
+  app.exit(1);
+});
