@@ -20,6 +20,18 @@ function wavBase64(frequency) {
   return buffer.toString('base64');
 }
 
+function aiffBase64(frequency) {
+  const rate = 8000, seconds = 1.2, samples = Math.floor(rate * seconds), dataSize = samples * 2;
+  const buffer = Buffer.alloc(54 + dataSize);
+  buffer.write('FORM', 0); buffer.writeUInt32BE(46 + dataSize, 4); buffer.write('AIFF', 8);
+  buffer.write('COMM', 12); buffer.writeUInt32BE(18, 16); buffer.writeUInt16BE(1, 20);
+  buffer.writeUInt32BE(samples, 22); buffer.writeUInt16BE(16, 26);
+  buffer.writeUInt16BE(0x400b, 28); buffer.writeUInt32BE(0xfa000000, 30); buffer.writeUInt32BE(0, 34);
+  buffer.write('SSND', 38); buffer.writeUInt32BE(8 + dataSize, 42); buffer.writeUInt32BE(0, 46); buffer.writeUInt32BE(0, 50);
+  for (let i = 0; i < samples; i++) buffer.writeInt16BE(Math.round(Math.sin(2 * Math.PI * frequency * i / rate) * 5000), 54 + i * 2);
+  return buffer.toString('base64');
+}
+
 async function run() {
   const win = new BrowserWindow({
     width: 1280,
@@ -76,6 +88,23 @@ async function run() {
     };
   })()`);
   if (!settingsLayout.mainAbovePlayer || !settingsLayout.backupFullyVisible) throw new Error(`Settings layout smoke failed: ${JSON.stringify(settingsLayout)}`);
+  const aiffSource = aiffBase64(220);
+  const playableAiff = await win.webContents.executeJavaScript(`(async () => {
+    const bytes = Uint8Array.from(atob(${JSON.stringify(aiffSource)}), char => char.charCodeAt(0));
+    const file = new File([bytes], 'smoke.aiff', { type:'audio/aiff', lastModified:1 });
+    const track = await buildLocalTrack(file, 'Smoke AIFF', 'smoke.aiff', null);
+    const playable = await new Promise(resolve => {
+      const audio = new Audio();
+      const timer = setTimeout(() => resolve(false), 3000);
+      audio.oncanplay = () => { clearTimeout(timer); resolve(true); };
+      audio.onerror = () => { clearTimeout(timer); resolve(false); };
+      audio.src = track.fileUrl;
+      audio.load();
+    });
+    URL.revokeObjectURL(track.fileUrl);
+    return { format:track.playbackFormat, duration:track.secs, playable };
+  })()`);
+  if (playableAiff.format !== 'wav' || playableAiff.duration !== 1 || !playableAiff.playable) throw new Error(`AIFF playback smoke failed: ${JSON.stringify(playableAiff)}`);
   await new Promise(resolve => setTimeout(resolve, 150));
   fs.mkdirSync(path.dirname(screenshotPath), { recursive: true });
   fs.writeFileSync(screenshotPath, (await win.webContents.capturePage()).toPNG());
@@ -207,7 +236,7 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 300));
   const transitioned = await win.webContents.executeJavaScript(`(() => { const audio = activeAudio === 'A' ? audioA : audioB; return { loadedTrackId:S.loadedTrackId, activeSourceIsBlob:audio.src.startsWith('blob:'), currentTime:audio.currentTime, duration:audio.duration, paused:audio.paused, playing:S.playing }; })()`);
   if (!['loading','ready'].includes(preloaded.status) || preloaded.trackId !== 'smoke-2' || transitioned.loadedTrackId !== 'smoke-2') throw new Error(`Preload playback smoke failed: ${JSON.stringify({ preloaded, transitioned })}`);
-  console.log(JSON.stringify({ opened, compactEq, settingsLayout, created, mixed, sidebarDeleted, contextRemoved, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
+  console.log(JSON.stringify({ opened, compactEq, settingsLayout, playableAiff, created, mixed, sidebarDeleted, contextRemoved, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
   win.destroy();
   fs.rmSync(smokeProfile, { recursive: true, force: true });
 }

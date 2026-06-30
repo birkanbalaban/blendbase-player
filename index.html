@@ -882,6 +882,7 @@
 <script src="playback-stats.js"></script>
 <script src="preload-coordinator.js"></script>
 <script src="audio-analyzer.js"></script>
+<script src="aiff-playback.js"></script>
 <script src="track-analysis-store.js"></script>
 <script src="analysis-queue.js"></script>
 <script src="queue-manager.js"></script>
@@ -3736,8 +3737,13 @@ function pictureToUrl(picture) {
 }
 
 async function buildLocalTrack(file, dirName, relativePath, fileHandle) {
-  const fileUrl = URL.createObjectURL(file);
-  const [tags, secs] = await Promise.all([readMediaTags(file), readAudioDuration(fileUrl)]);
+  const playable = await SonicGlassAiffPlayback.prepare(file, async buffer => {
+    const module = await import('./node_modules/@audio/decode-aiff/decode-aiff.js');
+    return module.default(buffer);
+  });
+  const fileUrl = URL.createObjectURL(playable.blob);
+  const [tags, measuredSecs] = await Promise.all([readMediaTags(file), playable.duration ? Promise.resolve(playable.duration) : readAudioDuration(fileUrl)]);
+  const secs = Math.floor(measuredSecs || 0);
   const fallbackTitle = file.name.replace(/\.[^.]+$/, '');
   return SonicGlassTrackMetadata.apply(applyTrackAnalysis({
     id: 'local_' + (relativePath || file.webkitRelativePath || file.name),
@@ -3754,6 +3760,7 @@ async function buildLocalTrack(file, dirName, relativePath, fileHandle) {
     src: 'local',
     fileUrl,
     fileName: file.name,
+    playbackFormat: playable.converted ? 'wav' : '',
     fileHandle: fileHandle || null
   }), S.metadataOverrides);
 }
