@@ -38,6 +38,9 @@ test('migrates manual playlists and keeps smart playlists read only', () => {
   assert.deepEqual(smart.trackIds, []);
   assert.equal(Playlists.addTrack([smart], 'smart', 'b').changed, false);
   assert.deepEqual(Playlists.removeTrack([smart], 'smart', 'a'), [smart]);
+  const mixRules = { kind:'harmonicMix', seedPlaylistId:'old', strategy:'harmonic', limit:30 };
+  const mix = Playlists.normalizePlaylist({ id:'mix', name:'Harmonic', type:'smart', smartRules:mixRules });
+  assert.deepEqual(mix.smartRules, mixRules);
 });
 
 test('updates playlist metadata and reorders tracks', () => {

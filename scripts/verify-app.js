@@ -14,6 +14,7 @@ const required = [
   'playlist-manager.js', 'queue-manager.js', 'audio-analyzer.js',
   'track-analysis-store.js', 'analysis-queue.js',
   'smart-playlist.js', 'playback-stats.js',
+  'harmonic-mix.js',
   'preload-coordinator.js',
   'audio-analyzer-worker.js', 'local-library-store.js', 'settings-manager.js',
   'library-state.js', 'track-metadata.js', 'oauth-token-manager.js', 'network-utils.js', 'request-gate.js'

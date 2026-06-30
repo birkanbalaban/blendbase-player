@@ -461,6 +461,7 @@
         <div class="hero-actions">
           <button class="btn btn-secondary" id="add-folder-btn" onclick="openFolder()"><span class="icon">folder_open</span>Add Folder</button>
           <button class="btn btn-secondary hidden" id="analyze-playlist-btn" onclick="toggleActivePlaylistAnalysis()"><span class="icon">speed</span><span>Analyze Playlist &amp; Mood</span></button>
+          <button class="btn btn-secondary hidden" id="mix-suggestions-btn" onclick="openMixSuggestions(null, S.activePlaylistId)"><span class="icon">conversion_path</span><span>Mix Suggestions</span></button>
           <button class="btn btn-primary" id="play-all-btn" onclick="playCurrentContext()"><span class="icon icon-fill">play_arrow</span><span id="play-all-label">Play All</span></button>
         </div>
       </div>
@@ -842,6 +843,14 @@
   </div>
 </div>
 
+<div id="mix-suggestions-modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(5px);z-index:9999;display:flex;align-items:center;justify-content:center;">
+  <div style="background:var(--surface-container);padding:22px;border-radius:8px;width:min(620px,calc(100vw - 32px));border:1px solid var(--border-glass);">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;"><div id="mix-modal-title" style="font-size:18px;font-weight:600;">Mix Suggestions</div><button class="track-action-btn" title="Close" onclick="closeMixSuggestions()"><span class="icon">close</span></button></div>
+    <div id="mix-modal-summary" style="font-size:12px;color:var(--on-surface-variant);margin-bottom:16px;"></div>
+    <div id="mix-suggestion-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+
 </div><!-- /app -->
 
 <!-- TOAST -->
@@ -852,6 +861,7 @@
 
 <script src="playlist-manager.js"></script>
 <script src="smart-playlist.js"></script>
+<script src="harmonic-mix.js"></script>
 <script src="playback-stats.js"></script>
 <script src="preload-coordinator.js"></script>
 <script src="audio-analyzer.js"></script>
@@ -1082,6 +1092,10 @@ function smartPlaylistContext() {
 
 function resolvePlaylistTracks(playlist) {
   if (!playlist) return [];
+  if (playlist.type === 'smart' && SonicGlassHarmonicMix.isMixRules(playlist.smartRules)) {
+    const seed = S.myPlaylists.find(item => item.id === playlist.smartRules.seedPlaylistId && item.type === 'manual');
+    return SonicGlassHarmonicMix.resolve(S.tracks, playlist.smartRules, { seedTrackIds: seed?.trackIds || [] });
+  }
   if (playlist.type === 'smart') return SonicGlassSmartPlaylist.resolve(S.tracks, playlist.smartRules, smartPlaylistContext());
   return SonicGlassPlaylists.resolveTracks(playlist, S.tracks);
 }
@@ -1131,12 +1145,14 @@ function openPlaylist(playlistId) {
 function deletePlaylist(event, playlistId) {
   event.stopPropagation();
   const playlist = S.myPlaylists.find(item => item.id === playlistId);
-  if (!playlist || !confirm(`Delete playlist "${playlist.name}"?`)) return;
-  S.myPlaylists = SonicGlassPlaylists.remove(S.myPlaylists, playlistId);
+  const dependentIds = new Set(S.myPlaylists.filter(item => item.smartRules?.kind === 'harmonicMix' && item.smartRules.seedPlaylistId === playlistId).map(item => item.id));
+  const linkedMessage = dependentIds.size ? ` This will also delete ${dependentIds.size} linked smart mix${dependentIds.size === 1 ? '' : 'es'}.` : '';
+  if (!playlist || !confirm(`Delete playlist "${playlist.name}"?${linkedMessage}`)) return;
+  S.myPlaylists = SonicGlassPlaylists.remove(S.myPlaylists, playlistId).filter(item => !dependentIds.has(item.id));
   if (S.activePlaylistId === playlistId) S.activePlaylistId = null;
   persistPlaylists();
   renderPlaylists();
-  showToast('Playlist deleted', 'delete');
+  showToast(dependentIds.size ? `Playlist and ${dependentIds.size} linked mix${dependentIds.size === 1 ? '' : 'es'} deleted` : 'Playlist deleted', 'delete');
 }
 
 function openPlaylistPicker(trackId) {
@@ -1172,6 +1188,7 @@ function createNewPlaylist(type = 'manual') {
   const input = document.getElementById('pl-name-input');
   modal.classList.remove('hidden');
   S.editingPlaylistId = null;
+  S.editingMixRules = null;
   S.playlistModalType = type === 'smart' ? 'smart' : 'manual';
   document.getElementById('playlist-modal-title').textContent = 'New Playlist';
   document.getElementById('playlist-submit-btn').textContent = 'Create';
@@ -1189,6 +1206,7 @@ function editPlaylist(event, playlistId) {
   const playlist = S.myPlaylists.find(item => item.id === playlistId);
   if (!playlist) return;
   S.editingPlaylistId = playlistId;
+  S.editingMixRules = SonicGlassHarmonicMix.isMixRules(playlist.smartRules) ? playlist.smartRules : null;
   S.playlistModalType = playlist.type === 'smart' ? 'smart' : 'manual';
   document.getElementById('playlist-modal-title').textContent = 'Edit Playlist';
   document.getElementById('playlist-submit-btn').textContent = 'Save';
@@ -1220,7 +1238,7 @@ function setPlaylistModalType(type, lock = false) {
   document.getElementById('pl-type-smart').classList.toggle('active', S.playlistModalType === 'smart');
   document.getElementById('pl-type-manual').disabled = lock;
   document.getElementById('pl-type-smart').disabled = lock;
-  document.getElementById('smart-playlist-editor').classList.toggle('hidden', S.playlistModalType !== 'smart');
+  document.getElementById('smart-playlist-editor').classList.toggle('hidden', S.playlistModalType !== 'smart' || Boolean(S.editingMixRules));
   updateSmartPreview();
 }
 
@@ -1311,7 +1329,7 @@ function readSmartRulesFromModal() {
 
 function updateSmartPreview() {
   const preview = document.getElementById('smart-preview');
-  if (!preview || S.playlistModalType !== 'smart' || !document.querySelector('.smart-rule-row')) return;
+  if (!preview || S.editingMixRules || S.playlistModalType !== 'smart' || !document.querySelector('.smart-rule-row')) return;
   const matches = SonicGlassSmartPlaylist.resolve(S.tracks, readSmartRulesFromModal(), smartPlaylistContext());
   const names = matches.slice(0, 3).map(track => escapeHtml(track.title)).join(' · ');
   preview.innerHTML = `<strong>${matches.length} matching track${matches.length === 1 ? '' : 's'}</strong>${names ? `<div style="margin-top:4px;">${names}</div>` : ''}`;
@@ -1320,6 +1338,7 @@ function updateSmartPreview() {
 function closePlaylistModal() {
   document.getElementById('playlist-modal').classList.add('hidden');
   document.getElementById('pl-cover-input').value = '';
+  S.editingMixRules = null;
 }
 
 function renderPlaylistCoverPreview() {
@@ -1377,7 +1396,7 @@ function submitPlaylistModal() {
   const name = document.getElementById('pl-name-input').value.trim();
   const description = document.getElementById('pl-description-input').value.trim();
   if (name) {
-    const smartRules = S.playlistModalType === 'smart' ? readSmartRulesFromModal() : null;
+    const smartRules = S.playlistModalType === 'smart' ? (S.editingMixRules || readSmartRulesFromModal()) : null;
     if (S.editingPlaylistId) {
       S.myPlaylists = SonicGlassPlaylists.update(S.myPlaylists, S.editingPlaylistId, { name, description, art: S.pendingPlaylistArt, type: S.playlistModalType, smartRules });
     } else {
@@ -1395,6 +1414,65 @@ document.getElementById('pl-name-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') submitPlaylistModal();
   if (e.key === 'Escape') closePlaylistModal();
 });
+
+const MIX_STRATEGY_DETAILS = {
+  harmonic: { name:'Harmonic Flow', icon:'conversion_path', description:'Camelot-compatible keys with close BPM and mood.' },
+  mood: { name:'Mood Match', icon:'waves', description:'Keeps color, movement and atmosphere close while protecting key transitions.' },
+  energy: { name:'Energy Build', icon:'trending_up', description:'Starts calmer and rises gradually through compatible transitions.' }
+};
+
+function closeMixSuggestions() {
+  document.getElementById('mix-suggestions-modal').classList.add('hidden');
+  S.mixSuggestionPlaylistId = null;
+}
+
+function openMixSuggestions(event, playlistId) {
+  event?.stopPropagation?.();
+  const playlist = S.myPlaylists.find(item => item.id === playlistId && item.type === 'manual');
+  if (!playlist) return;
+  S.mixSuggestionPlaylistId = playlist.id;
+  const analyzedSeeds = playlist.trackIds.filter(id => SonicGlassHarmonicMix.isAnalyzed(S.tracks.find(track => track.id === id)));
+  const missing = playlist.trackIds.filter(id => !analyzedSeeds.includes(id));
+  if (missing.length) queueTrackAnalysis(missing);
+  const previews = SonicGlassHarmonicMix.preview(S.tracks, analyzedSeeds, 30);
+  document.getElementById('mix-modal-title').textContent = playlist.name + ' · Mix Suggestions';
+  document.getElementById('mix-modal-summary').textContent = `${analyzedSeeds.length} of ${playlist.trackIds.length} seed tracks analyzed${missing.length ? ' · remaining analysis continues in background' : ''}`;
+  const list = document.getElementById('mix-suggestion-list');
+  list.innerHTML = '';
+  for (const suggestion of previews) {
+    const detail = MIX_STRATEGY_DETAILS[suggestion.strategy];
+    const names = suggestion.trackIds.slice(0, 4).map(id => S.tracks.find(track => track.id === id)?.title).filter(Boolean).join(' · ');
+    const row = document.createElement('div');
+    row.style.cssText = 'display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--border-glass);';
+    row.innerHTML = `<span class="icon" style="color:var(--secondary);">${detail.icon}</span><div style="min-width:0;"><div style="font-size:13px;font-weight:600;">${detail.name} · ${suggestion.count} tracks</div><div style="font-size:11px;color:var(--on-surface-variant);margin-top:3px;">${detail.description}</div><div style="font-size:10px;color:var(--on-surface-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px;">${escapeHtml(names || 'Analyze at least one keyed track to preview')}</div></div><button class="btn btn-secondary" type="button" ${suggestion.count ? '' : 'disabled'}><span class="icon icon-sm">add</span>Create</button>`;
+    row.querySelector('button').addEventListener('click', () => createSuggestedMix(suggestion.strategy));
+    list.appendChild(row);
+  }
+  document.getElementById('mix-suggestions-modal').classList.remove('hidden');
+}
+
+function createSuggestedMix(strategy) {
+  const source = S.myPlaylists.find(item => item.id === S.mixSuggestionPlaylistId && item.type === 'manual');
+  const detail = MIX_STRATEGY_DETAILS[strategy];
+  if (!source || !detail) return;
+  const existing = S.myPlaylists.find(item => item.type === 'smart' && item.smartRules?.kind === 'harmonicMix' && item.smartRules.seedPlaylistId === source.id && item.smartRules.strategy === strategy);
+  if (existing) {
+    closeMixSuggestions();
+    openPlaylist(existing.id);
+    return showToast(`${detail.name} already exists`, 'info');
+  }
+  const created = SonicGlassPlaylists.create(S.myPlaylists, `${source.name} · ${detail.name}`);
+  S.myPlaylists = SonicGlassPlaylists.update(created.playlists, created.playlist.id, {
+    name: `${source.name} · ${detail.name}`,
+    description: `Dynamic mix from ${source.name}`,
+    type: 'smart',
+    smartRules: SonicGlassHarmonicMix.normalizeRules({ seedPlaylistId:source.id, strategy, limit:30 })
+  });
+  if (!persistPlaylists()) return;
+  closeMixSuggestions();
+  renderPlaylists();
+  showToast(`${detail.name} created`, 'auto_awesome');
+}
 
 // ================================================================
 //  RENDER PLAYLISTS
@@ -1422,7 +1500,10 @@ function renderMyPlaylists() {
     const resolvedTrackIds = resolvePlaylistTrackIds(pl);
     const firstTrack = resolvedTrackIds.map(id => S.tracks.find(track => track.id === id)).find(Boolean);
     const art = pl.art || firstTrack?.art || '';
-    div.innerHTML = `<div class="playlist-card-art" style="width:100%;aspect-ratio:1;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;border-radius:8px;margin-bottom:12px;position:relative;overflow:hidden;"><div style="position:absolute;left:8px;top:8px;z-index:1;">${pl.type === 'smart' ? '<span class="source-chip" style="background:rgba(150,204,255,0.2);color:var(--secondary);">SMART</span>' : ''}</div><div style="position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:1;"><button class="track-action-btn playlist-edit-btn" title="Edit playlist"><span class="icon">edit</span></button><button class="track-action-btn playlist-delete-btn" title="Delete playlist"><span class="icon">delete</span></button></div></div><div class="album-title">${escapeHtml(pl.name)}</div><div class="album-artist">${resolvedTrackIds.length} tracks${pl.description ? ' · ' + escapeHtml(pl.description) : ''}</div>`;
+    const isMix = SonicGlassHarmonicMix.isMixRules(pl.smartRules);
+    const badge = pl.type === 'smart' ? `<span class="source-chip" style="background:rgba(150,204,255,0.2);color:var(--secondary);">${isMix ? 'MIX' : 'SMART'}</span>` : '';
+    const mixButton = pl.type === 'manual' ? '<button class="track-action-btn playlist-mix-btn" title="Create mix suggestions"><span class="icon">conversion_path</span></button>' : '';
+    div.innerHTML = `<div class="playlist-card-art" style="width:100%;aspect-ratio:1;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;border-radius:8px;margin-bottom:12px;position:relative;overflow:hidden;"><div style="position:absolute;left:8px;top:8px;z-index:1;">${badge}</div><div style="position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:1;">${mixButton}<button class="track-action-btn playlist-edit-btn" title="Edit playlist"><span class="icon">edit</span></button><button class="track-action-btn playlist-delete-btn" title="Delete playlist"><span class="icon">delete</span></button></div></div><div class="album-title">${escapeHtml(pl.name)}</div><div class="album-artist">${resolvedTrackIds.length} tracks${pl.description ? ' · ' + escapeHtml(pl.description) : ''}</div>`;
     const artContainer = div.querySelector('.playlist-card-art');
     const addFallbackArt = () => artContainer.insertAdjacentHTML('afterbegin', '<span class="icon" style="font-size:48px;color:var(--on-surface-muted);">queue_music</span>');
     if (art) {
@@ -1437,6 +1518,7 @@ function renderMyPlaylists() {
     }
     div.querySelector('.playlist-edit-btn').addEventListener('click', event => editPlaylist(event, pl.id));
     div.querySelector('.playlist-delete-btn').addEventListener('click', event => deletePlaylist(event, pl.id));
+    div.querySelector('.playlist-mix-btn')?.addEventListener('click', event => openMixSuggestions(event, pl.id));
     if (pl.type !== 'smart') makePlaylistDropTarget(div, pl.id);
     div.draggable = !query;
     div.addEventListener('dragstart', event => event.dataTransfer.setData('application/x-sonicglass-playlist', pl.id));
@@ -1518,6 +1600,7 @@ function renderLibrary() {
   document.getElementById('lib-sub').textContent = filteredIndices.length + ' tracks' + (activePlaylist?.description ? ' · ' + activePlaylist.description : '');
   const contextTrackIds = filteredIndices.map(i => S.tracks[i].id);
   document.getElementById('analyze-playlist-btn').classList.toggle('hidden', !S.activePlaylistId || activePlaylist?.type === 'smart');
+  document.getElementById('mix-suggestions-btn').classList.toggle('hidden', !S.activePlaylistId || activePlaylist?.type !== 'manual');
   document.getElementById('play-all-label').textContent = S.activePlaylistId ? 'Play Playlist' : 'Play All';
   filteredIndices.forEach((i) => {
     const t = S.tracks[i];

@@ -69,6 +69,29 @@ async function run() {
     };
   })()`);
   if (created.type !== 'smart' || created.storedTrackCount !== 0 || created.resolvedTrackCount !== 5 || created.renderedRows !== 5 || !created.preloadEligible) throw new Error(`Smart playlist smoke failed: ${JSON.stringify(created)}`);
+  const mixed = await win.webContents.executeJavaScript(`(() => {
+    const mood = (r,g,b) => Array.from({length:1000}, (_, index) => [r + index % 3, g, b]);
+    S.tracks = [
+      {id:'mix-a',title:'Seed A',artist:'Test',src:'local',key:'Am',bpm:120,moodBar:mood(30,40,80),analysisStatus:'complete'},
+      {id:'mix-b',title:'Seed B',artist:'Test',src:'local',key:'Em',bpm:122,moodBar:mood(34,44,84),analysisStatus:'complete'},
+      {id:'mix-c',title:'Parallel C',artist:'Test',src:'local',key:'C',bpm:121,moodBar:mood(32,42,82),analysisStatus:'complete'},
+      {id:'mix-d',title:'Neighbor D',artist:'Test',src:'local',key:'Dm',bpm:118,moodBar:mood(26,34,65),analysisStatus:'complete'}
+    ];
+    S.myPlaylists = [{id:'seed-playlist',name:'Night Set',description:'',art:'',type:'manual',smartRules:null,trackIds:['mix-a','mix-b'],createdAt:1,updatedAt:1}];
+    renderMyPlaylists();
+    openMixSuggestions(null, 'seed-playlist');
+    const optionCount = document.querySelectorAll('#mix-suggestion-list > div').length;
+    createSuggestedMix('harmonic');
+    const playlist = S.myPlaylists.find(item => item.smartRules?.kind === 'harmonicMix');
+    return {
+      optionCount,
+      type:playlist?.type,
+      strategy:playlist?.smartRules?.strategy,
+      resolved:resolvePlaylistTrackIds(playlist).length,
+      readOnly:SonicGlassPlaylists.addTrack(S.myPlaylists, playlist.id, 'mix-d').changed === false
+    };
+  })()`);
+  if (mixed.optionCount !== 3 || mixed.type !== 'smart' || mixed.strategy !== 'harmonic' || mixed.resolved < 3 || !mixed.readOnly) throw new Error(`Harmonic mix smoke failed: ${JSON.stringify(mixed)}`);
   const sources = [wavBase64(220), wavBase64(330)];
   const analyzed = await win.webContents.executeJavaScript(`(async () => {
     const toBlobUrl = encoded => URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], { type:'audio/wav' }));
@@ -100,7 +123,7 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 300));
   const transitioned = await win.webContents.executeJavaScript(`(() => { const audio = activeAudio === 'A' ? audioA : audioB; return { loadedTrackId:S.loadedTrackId, activeSourceIsBlob:audio.src.startsWith('blob:'), currentTime:audio.currentTime, duration:audio.duration, paused:audio.paused, playing:S.playing }; })()`);
   if (!['loading','ready'].includes(preloaded.status) || preloaded.trackId !== 'smoke-2' || transitioned.loadedTrackId !== 'smoke-2') throw new Error(`Preload playback smoke failed: ${JSON.stringify({ preloaded, transitioned })}`);
-  console.log(JSON.stringify({ opened, created, analyzed, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
+  console.log(JSON.stringify({ opened, created, mixed, analyzed, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
   win.destroy();
   fs.rmSync(smokeProfile, { recursive: true, force: true });
 }
