@@ -107,6 +107,10 @@
   .nav-item .icon{font-size:19px;opacity:0.85;flex-shrink:0;}
   .nav-item.active .icon{opacity:1;}
   .src-badge{margin-left:auto;font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:99px;}
+  .sidebar-playlist-name{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sidebar-playlist-delete{width:24px;height:24px;flex:0 0 24px;margin-left:4px;padding:0;opacity:0;pointer-events:none;}
+  .sidebar-playlist-delete .icon{margin:0;font-size:16px;}
+  .nav-item:hover .sidebar-playlist-delete,.sidebar-playlist-delete:focus-visible{opacity:1;pointer-events:auto;}
   .badge-spotify{background:rgba(30,215,96,0.16);color:#1ed760;}
   .badge-sc{background:rgba(255,90,0,0.16);color:#ff5a00;}
   .badge-local{background:rgba(150,204,255,0.16);color:var(--secondary);}
@@ -1133,8 +1137,9 @@ function renderPlaylistSidebar() {
     const item = document.createElement('div');
     item.className = 'nav-item';
     item.dataset.localPlaylist = playlist.id;
-    item.innerHTML = `<span class="icon icon-sm">${playlist.type === 'smart' ? 'auto_awesome' : 'queue_music'}</span><span>${escapeHtml(playlist.name)}</span><span class="src-badge">${trackIds.length}</span>`;
+    item.innerHTML = `<span class="icon icon-sm">${playlist.type === 'smart' ? 'auto_awesome' : 'queue_music'}</span><span class="sidebar-playlist-name">${escapeHtml(playlist.name)}</span><span class="src-badge">${trackIds.length}</span><button class="track-action-btn sidebar-playlist-delete" type="button" title="Delete playlist" aria-label="Delete ${escapeHtml(playlist.name)}"><span class="icon">delete</span></button>`;
     item.addEventListener('click', () => openPlaylist(playlist.id));
+    item.querySelector('.sidebar-playlist-delete').addEventListener('click', event => deletePlaylist(event, playlist.id));
     makePlaylistDropTarget(item, playlist.id);
     section.appendChild(item);
   });

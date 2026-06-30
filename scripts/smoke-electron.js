@@ -99,6 +99,17 @@ async function run() {
     return result;
   })()`);
   if (mixed.optionCount !== 3 || mixed.type !== 'smart' || mixed.strategy !== 'harmonic' || mixed.resolved < 3 || !mixed.readOnly || !mixed.cleared || !mixed.linkedMixEmpty) throw new Error(`Harmonic mix smoke failed: ${JSON.stringify(mixed)}`);
+  const sidebarDeleted = await win.webContents.executeJavaScript(`(() => {
+    S.myPlaylists.push({id:'sidebar-delete',name:'Delete From Sidebar',description:'',art:'',type:'manual',smartRules:null,trackIds:[],createdAt:2,updatedAt:2});
+    renderPlaylistSidebar();
+    const button = document.querySelector('[data-local-playlist="sidebar-delete"] .sidebar-playlist-delete');
+    const originalConfirm = window.confirm;
+    window.confirm = () => true;
+    button?.click();
+    window.confirm = originalConfirm;
+    return { buttonFound:Boolean(button), removed:!S.myPlaylists.some(item => item.id === 'sidebar-delete') };
+  })()`);
+  if (!sidebarDeleted.buttonFound || !sidebarDeleted.removed) throw new Error(`Sidebar playlist delete smoke failed: ${JSON.stringify(sidebarDeleted)}`);
   const sources = [wavBase64(220), wavBase64(330)];
   const analyzed = await win.webContents.executeJavaScript(`(async () => {
     const toBlobUrl = encoded => URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], { type:'audio/wav' }));
@@ -147,7 +158,7 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 300));
   const transitioned = await win.webContents.executeJavaScript(`(() => { const audio = activeAudio === 'A' ? audioA : audioB; return { loadedTrackId:S.loadedTrackId, activeSourceIsBlob:audio.src.startsWith('blob:'), currentTime:audio.currentTime, duration:audio.duration, paused:audio.paused, playing:S.playing }; })()`);
   if (!['loading','ready'].includes(preloaded.status) || preloaded.trackId !== 'smoke-2' || transitioned.loadedTrackId !== 'smoke-2') throw new Error(`Preload playback smoke failed: ${JSON.stringify({ preloaded, transitioned })}`);
-  console.log(JSON.stringify({ opened, created, mixed, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
+  console.log(JSON.stringify({ opened, created, mixed, sidebarDeleted, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
   win.destroy();
   fs.rmSync(smokeProfile, { recursive: true, force: true });
 }
