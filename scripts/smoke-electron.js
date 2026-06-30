@@ -59,6 +59,21 @@ async function run() {
     };
   })()`);
   if (compactEq.containerHeight > 152 || compactEq.sliderMaxHeight > 98 || !compactEq.contained) throw new Error(`Compact EQ smoke failed: ${JSON.stringify(compactEq)}`);
+  const settingsLayout = await win.webContents.executeJavaScript(`(() => {
+    navigateTo('settings');
+    const content = document.getElementById('content');
+    content.scrollTop = content.scrollHeight;
+    const main = document.getElementById('main').getBoundingClientRect();
+    const player = document.getElementById('player').getBoundingClientRect();
+    const backup = document.querySelector('#view-settings .settings-section:last-child').getBoundingClientRect();
+    const viewport = content.getBoundingClientRect();
+    return {
+      mainAbovePlayer:main.bottom <= player.top + 1,
+      backupFullyVisible:backup.bottom <= viewport.bottom + 1,
+      bottomGap:Math.round(viewport.bottom - backup.bottom)
+    };
+  })()`);
+  if (!settingsLayout.mainAbovePlayer || !settingsLayout.backupFullyVisible) throw new Error(`Settings layout smoke failed: ${JSON.stringify(settingsLayout)}`);
   await new Promise(resolve => setTimeout(resolve, 150));
   fs.mkdirSync(path.dirname(screenshotPath), { recursive: true });
   fs.writeFileSync(screenshotPath, (await win.webContents.capturePage()).toPNG());
@@ -169,7 +184,7 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 300));
   const transitioned = await win.webContents.executeJavaScript(`(() => { const audio = activeAudio === 'A' ? audioA : audioB; return { loadedTrackId:S.loadedTrackId, activeSourceIsBlob:audio.src.startsWith('blob:'), currentTime:audio.currentTime, duration:audio.duration, paused:audio.paused, playing:S.playing }; })()`);
   if (!['loading','ready'].includes(preloaded.status) || preloaded.trackId !== 'smoke-2' || transitioned.loadedTrackId !== 'smoke-2') throw new Error(`Preload playback smoke failed: ${JSON.stringify({ preloaded, transitioned })}`);
-  console.log(JSON.stringify({ opened, compactEq, created, mixed, sidebarDeleted, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
+  console.log(JSON.stringify({ opened, compactEq, settingsLayout, created, mixed, sidebarDeleted, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
   win.destroy();
   fs.rmSync(smokeProfile, { recursive: true, force: true });
 }
