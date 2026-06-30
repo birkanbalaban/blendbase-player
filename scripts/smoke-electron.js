@@ -108,6 +108,23 @@ async function run() {
     return { complete:isTrackAnalysisComplete(track), stored:Boolean(stored), moodLength:track.moodBar.length, canvasWidth:document.getElementById('mood-bar').width };
   })()`);
   if (!analyzed.complete || !analyzed.stored || analyzed.moodLength !== 1000 || analyzed.canvasWidth !== 1000) throw new Error(`Automatic analysis cache smoke failed: ${JSON.stringify(analyzed)}`);
+  const selectedLocal = await win.webContents.executeJavaScript(`(() => {
+    S.localTracks = [
+      {id:'select-a',title:'Select A',artist:'Test',album:'Test',src:'local',dur:'1:00'},
+      {id:'select-b',title:'Select B',artist:'Test',album:'Test',src:'local',dur:'1:00'},
+      {id:'select-c',title:'Select C',artist:'Test',album:'Test',src:'local',dur:'1:00'}
+    ];
+    S.tracks = [...S.localTracks];
+    S.view = 'local';
+    renderLocalTracks();
+    document.dispatchEvent(new KeyboardEvent('keydown', { code:'KeyA', key:'a', ctrlKey:true, bubbles:true }));
+    return {
+      selected:S.localSelectedTrackIds.size,
+      highlighted:document.querySelectorAll('#local-track-list tr.selected-track').length,
+      dragged:localTrackIdsForDrag('select-b')
+    };
+  })()`);
+  if (selectedLocal.selected !== 3 || selectedLocal.highlighted !== 3 || selectedLocal.dragged.join(',') !== 'select-a,select-b,select-c') throw new Error(`Local select-all smoke failed: ${JSON.stringify(selectedLocal)}`);
   await win.webContents.executeJavaScript(`(() => {
     const toBlobUrl = encoded => URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], { type:'audio/wav' }));
     S.settings.crossfade = false;
@@ -123,7 +140,7 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 300));
   const transitioned = await win.webContents.executeJavaScript(`(() => { const audio = activeAudio === 'A' ? audioA : audioB; return { loadedTrackId:S.loadedTrackId, activeSourceIsBlob:audio.src.startsWith('blob:'), currentTime:audio.currentTime, duration:audio.duration, paused:audio.paused, playing:S.playing }; })()`);
   if (!['loading','ready'].includes(preloaded.status) || preloaded.trackId !== 'smoke-2' || transitioned.loadedTrackId !== 'smoke-2') throw new Error(`Preload playback smoke failed: ${JSON.stringify({ preloaded, transitioned })}`);
-  console.log(JSON.stringify({ opened, created, mixed, analyzed, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
+  console.log(JSON.stringify({ opened, created, mixed, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
   win.destroy();
   fs.rmSync(smokeProfile, { recursive: true, force: true });
 }

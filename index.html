@@ -168,6 +168,7 @@
   tbody tr[draggable="true"]{cursor:grab;}
   tbody tr[draggable="true"]:active{cursor:grabbing;}
   tbody tr.active-track{background:rgba(181,36,45,0.13);box-shadow:inset 0 0 18px rgba(255,179,175,0.05);}
+  tbody tr.selected-track{background:rgba(150,204,255,0.12);box-shadow:inset 3px 0 0 var(--secondary);}
   tbody tr.active-track td.title-cell{color:var(--primary);font-weight:600;}
   td{padding:12px 16px;font-size:13.5px;}
   td:first-child{width:48px;text-align:center;color:var(--on-surface-muted);font-size:13px;}
@@ -903,6 +904,7 @@ const S = {
   spotify: { token: null, tokenRecord: null, refreshPromise: null, uid: null, name: null, player: null, deviceId: null },
   sc: { token: null, tokenRecord: null, refreshPromise: null, userId: null, name: null },
   tracks: [], localTracks: [], spotifyTracks: [], scTracks: [],
+  localSelectedTrackIds: new Set(),
   queue: SonicGlassQueue.create(),
   sessionSettings: SonicGlassSettings.readSettings(localStorage),
   pendingSeekProgress: 0,
@@ -1018,7 +1020,7 @@ function hasTrackDrag(dataTransfer) {
 
 function makeTrackDraggable(element, trackIds, sourcePlaylistId = '') {
   element.draggable = true;
-  element.addEventListener('dragstart', event => setTrackDragData(event, trackIds, sourcePlaylistId));
+  element.addEventListener('dragstart', event => setTrackDragData(event, typeof trackIds === 'function' ? trackIds() : trackIds, sourcePlaylistId));
 }
 
 function clearDragState() {
@@ -3707,6 +3709,22 @@ async function buildLocalTrack(file, dirName, relativePath, fileHandle) {
   }), S.metadataOverrides);
 }
 
+function setLocalTrackSelection(trackIds) {
+  const available = new Set(S.localTracks.map(track => track.id));
+  S.localSelectedTrackIds = new Set((trackIds || []).filter(id => available.has(id)));
+  document.querySelectorAll('#local-track-list tr[data-track-id]').forEach(row => {
+    const selected = S.localSelectedTrackIds.has(row.dataset.trackId);
+    row.classList.toggle('selected-track', selected);
+    row.setAttribute('aria-selected', String(selected));
+  });
+}
+
+function localTrackIdsForDrag(trackId) {
+  return S.localSelectedTrackIds.has(trackId) && S.localSelectedTrackIds.size
+    ? S.localTracks.map(track => track.id).filter(id => S.localSelectedTrackIds.has(id))
+    : [trackId];
+}
+
 function renderLocalTracks() {
   const list = document.getElementById('local-track-list');
   list.innerHTML = '';
@@ -3714,11 +3732,22 @@ function renderLocalTracks() {
   S.localTracks.forEach((track, index) => {
     const libraryIndex = S.tracks.findIndex(item => item.id === track.id);
     const row = document.createElement('tr');
+    row.dataset.trackId = track.id;
     row.innerHTML = `<td><div class="track-num-cell"><span class="t-num">${index + 1}</span><span class="icon t-play">play_arrow</span></div></td><td>${escapeHtml(track.title)}</td><td class="artist-cell">${escapeHtml(track.artist)}</td><td class="album-cell">${escapeHtml(track.album)}</td><td class="key-cell tc">${track.key || '--'}</td><td class="bpm-cell tc">${track.bpm || '--'}</td><td class="dur-cell">${track.dur}</td>`;
-    row.addEventListener('click', () => loadTrack(libraryIndex, contextIds));
-    makeTrackDraggable(row, [track.id]);
+    row.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey) {
+        const selected = new Set(S.localSelectedTrackIds);
+        if (selected.has(track.id)) selected.delete(track.id); else selected.add(track.id);
+        setLocalTrackSelection([...selected]);
+        return;
+      }
+      setLocalTrackSelection([]);
+      loadTrack(libraryIndex, contextIds);
+    });
+    makeTrackDraggable(row, () => localTrackIdsForDrag(track.id));
     list.appendChild(row);
   });
+  setLocalTrackSelection([...S.localSelectedTrackIds]);
 }
 
 async function loadLocalEntries(entries, dirName) {
@@ -3728,6 +3757,7 @@ async function loadLocalEntries(entries, dirName) {
     if (track.art?.startsWith('blob:')) URL.revokeObjectURL(track.art);
   }
   const found = [];
+  S.localSelectedTrackIds.clear();
   let failed = 0;
   for (const entry of entries) {
     try { found.push(await buildLocalTrack(entry.file, dirName, entry.path, entry.handle)); }
@@ -4105,9 +4135,17 @@ document.addEventListener('keydown', e => {
     if (!document.getElementById('metadata-modal').classList.contains('hidden')) return closeMetadataModal();
     if (!document.getElementById('playlist-modal').classList.contains('hidden')) return closePlaylistModal();
     if (!document.getElementById('playlist-picker-modal').classList.contains('hidden')) return closePlaylistPicker();
+    if (!document.getElementById('mix-suggestions-modal').classList.contains('hidden')) return closeMixSuggestions();
+    if (S.view === 'local' && S.localSelectedTrackIds.size) return setLocalTrackSelection([]);
     if (S.miniMode) return toggleMiniPlayer();
   }
   if (editing) return;
+  if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey) && S.view === 'local') {
+    e.preventDefault();
+    setLocalTrackSelection(S.localTracks.map(track => track.id));
+    showToast(`${S.localTracks.length} local track${S.localTracks.length === 1 ? '' : 's'} selected`, 'select_all');
+    return;
+  }
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   if (e.code === 'ArrowRight' && e.shiftKey) nextTrack();
   if (e.code === 'ArrowLeft' && e.shiftKey) prevTrack();
