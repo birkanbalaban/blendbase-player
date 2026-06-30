@@ -212,6 +212,7 @@
 
   /* TRACK MENU */
   .track-menu{position:absolute;background:rgba(25, 25, 28, 0.85);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid var(--border-glass);border-radius:12px;padding:6px;width:160px;z-index:999;box-shadow:0 8px 32px rgba(0,0,0,0.5);}
+  #track-menu{position:fixed;}
   .menu-item{padding:10px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:10px;color:var(--on-surface-variant);border-radius:6px;transition:background 0.2s, color 0.2s;}
   .menu-item:hover{background:rgba(255,255,255,0.1);color:var(--on-surface);}
   .menu-item .icon{font-size:18px;color:var(--on-surface-muted);}
@@ -1670,6 +1671,12 @@ function renderLibrary() {
         </button>
       </td>`;
     tr.addEventListener('click', () => loadTrack(i, contextTrackIds));
+    if (S.activePlaylistId && activePlaylist?.type === 'manual') {
+      tr.addEventListener('contextmenu', event => {
+        event.preventDefault();
+        openTrackMenu(event, i);
+      });
+    }
     makeTrackDraggable(tr, [t.id], activePlaylist?.type === 'smart' ? '' : (S.activePlaylistId || ''));
     const canReorderPlaylist = Boolean(S.activePlaylistId && activePlaylist?.type !== 'smart' && !S.searchQuery && S.filterTab === 'all' && S.sortMethod === 'default');
     if (canReorderPlaylist) {
@@ -2554,15 +2561,19 @@ function toggleTrackLike(e, idx) {
 let activeMenuIdx = -1;
 function openTrackMenu(e, idx) {
   e.stopPropagation();
+  if (e.type === 'contextmenu') e.preventDefault();
   activeMenuIdx = idx;
   const menu = document.getElementById('track-menu');
   const activePlaylist = S.myPlaylists.find(playlist => playlist.id === S.activePlaylistId);
   document.getElementById('remove-from-playlist-action').classList.toggle('hidden', !S.activePlaylistId || activePlaylist?.type === 'smart');
   document.getElementById('edit-metadata-action').classList.toggle('hidden', S.tracks[idx]?.src !== 'local');
-  const rect = e.currentTarget.getBoundingClientRect();
-  menu.style.top = rect.bottom + 5 + 'px';
-  menu.style.left = rect.left - 100 + 'px';
   menu.classList.remove('hidden');
+  const rect = e.currentTarget.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+  const requestedLeft = e.type === 'contextmenu' ? e.clientX : rect.left - 100;
+  const requestedTop = e.type === 'contextmenu' ? e.clientY : rect.bottom + 5;
+  menu.style.left = Math.max(8, Math.min(requestedLeft, window.innerWidth - menuRect.width - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(requestedTop, window.innerHeight - menuRect.height - 8)) + 'px';
 }
 
 function handleMenuAction(action) {

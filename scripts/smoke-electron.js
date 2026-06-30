@@ -138,6 +138,20 @@ async function run() {
     return { buttonFound:Boolean(button), removed:!S.myPlaylists.some(item => item.id === 'sidebar-delete') };
   })()`);
   if (!sidebarDeleted.buttonFound || !sidebarDeleted.removed) throw new Error(`Sidebar playlist delete smoke failed: ${JSON.stringify(sidebarDeleted)}`);
+  const contextRemoved = await win.webContents.executeJavaScript(`(() => {
+    S.tracks = [{id:'context-track',title:'Context Track',artist:'Test',album:'Test',src:'local',dur:'1:00'}];
+    S.myPlaylists = [{id:'context-playlist',name:'Context Playlist',description:'',art:'',type:'manual',smartRules:null,trackIds:['context-track'],createdAt:1,updatedAt:1}];
+    S.activePlaylistId = 'context-playlist';
+    S.view = 'library';
+    renderLibrary();
+    const row = document.querySelector('#track-list tr[data-track-id="context-track"]');
+    row.dispatchEvent(new MouseEvent('contextmenu', { clientX:240, clientY:220, button:2, bubbles:true, cancelable:true }));
+    const menuVisible = !document.getElementById('track-menu').classList.contains('hidden');
+    const removeVisible = !document.getElementById('remove-from-playlist-action').classList.contains('hidden');
+    handleMenuAction('remove_from_playlist');
+    return { menuVisible, removeVisible, removed:S.myPlaylists[0].trackIds.length === 0 };
+  })()`);
+  if (!contextRemoved.menuVisible || !contextRemoved.removeVisible || !contextRemoved.removed) throw new Error(`Playlist context remove smoke failed: ${JSON.stringify(contextRemoved)}`);
   const sources = [wavBase64(220), wavBase64(330)];
   const analyzed = await win.webContents.executeJavaScript(`(async () => {
     const toBlobUrl = encoded => URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], { type:'audio/wav' }));
@@ -193,7 +207,7 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 300));
   const transitioned = await win.webContents.executeJavaScript(`(() => { const audio = activeAudio === 'A' ? audioA : audioB; return { loadedTrackId:S.loadedTrackId, activeSourceIsBlob:audio.src.startsWith('blob:'), currentTime:audio.currentTime, duration:audio.duration, paused:audio.paused, playing:S.playing }; })()`);
   if (!['loading','ready'].includes(preloaded.status) || preloaded.trackId !== 'smoke-2' || transitioned.loadedTrackId !== 'smoke-2') throw new Error(`Preload playback smoke failed: ${JSON.stringify({ preloaded, transitioned })}`);
-  console.log(JSON.stringify({ opened, compactEq, settingsLayout, created, mixed, sidebarDeleted, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
+  console.log(JSON.stringify({ opened, compactEq, settingsLayout, created, mixed, sidebarDeleted, contextRemoved, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
   win.destroy();
   fs.rmSync(smokeProfile, { recursive: true, force: true });
 }
