@@ -23,6 +23,18 @@ test('adds multiple dropped tracks while preserving source order', () => {
   assert.equal(Playlists.addTracks(dropped.playlists, 'missing', ['c'], 13).added, 0);
 });
 
+test('clears manual playlist contents without deleting the playlist', () => {
+  const manual = { id:'manual', name:'Set', type:'manual', trackIds:['a','b'], updatedAt:1 };
+  const smart = { id:'smart', name:'Rules', type:'smart', trackIds:[], smartRules:{ match:'all', terms:[] }, updatedAt:1 };
+  const cleared = Playlists.clearTracks([manual, smart], 'manual', 20);
+  assert.equal(cleared.removed, 2);
+  assert.deepEqual(cleared.playlists[0].trackIds, []);
+  assert.equal(cleared.playlists[0].updatedAt, 20);
+  const ignored = Playlists.clearTracks(cleared.playlists, 'smart', 30);
+  assert.equal(ignored.removed, 0);
+  assert.strictEqual(ignored.playlists[1], smart);
+});
+
 test('loads legacy object tracks and survives invalid storage', () => {
   const storage = { getItem: () => JSON.stringify([{ id:'p1', name:'Set', tracks:[{id:'a'}, {id:'a'}, {id:'b'}] }]) };
   assert.deepEqual(Playlists.load(storage)[0].trackIds, ['a', 'b']);

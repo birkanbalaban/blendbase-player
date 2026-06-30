@@ -92,6 +92,16 @@
       : playlist);
   }
 
+  function clearTracks(playlists, playlistId, now = Date.now()) {
+    let removed = 0;
+    const next = playlists.map(playlist => {
+      if (playlist.id !== playlistId || playlist.type === 'smart' || !playlist.trackIds.length) return playlist;
+      removed = playlist.trackIds.length;
+      return { ...playlist, trackIds: [], updatedAt: now };
+    });
+    return { playlists: next, removed };
+  }
+
   function update(playlists, playlistId, changes, now = Date.now()) {
     const name = String(changes?.name || '').trim();
     if (!name) throw new Error('Playlist name is required');
@@ -136,5 +146,5 @@
     return (playlist?.trackIds || []).map(id => byId.get(id)).filter(Boolean);
   }
 
-  return { STORAGE_KEY, load, save, create, remove, addTrack, addTracks, removeTrack, update, moveTrack, movePlaylist, resolveTracks, normalizePlaylist };
+  return { STORAGE_KEY, load, save, create, remove, addTrack, addTracks, removeTrack, clearTracks, update, moveTrack, movePlaylist, resolveTracks, normalizePlaylist };
 });

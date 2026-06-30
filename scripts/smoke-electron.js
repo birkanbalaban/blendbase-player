@@ -83,15 +83,22 @@ async function run() {
     const optionCount = document.querySelectorAll('#mix-suggestion-list > div').length;
     createSuggestedMix('harmonic');
     const playlist = S.myPlaylists.find(item => item.smartRules?.kind === 'harmonicMix');
-    return {
+    const result = {
       optionCount,
       type:playlist?.type,
       strategy:playlist?.smartRules?.strategy,
       resolved:resolvePlaylistTrackIds(playlist).length,
       readOnly:SonicGlassPlaylists.addTrack(S.myPlaylists, playlist.id, 'mix-d').changed === false
     };
+    const originalConfirm = window.confirm;
+    window.confirm = () => true;
+    clearPlaylist(null, 'seed-playlist');
+    window.confirm = originalConfirm;
+    result.cleared = S.myPlaylists.find(item => item.id === 'seed-playlist')?.trackIds.length === 0;
+    result.linkedMixEmpty = resolvePlaylistTrackIds(playlist).length === 0;
+    return result;
   })()`);
-  if (mixed.optionCount !== 3 || mixed.type !== 'smart' || mixed.strategy !== 'harmonic' || mixed.resolved < 3 || !mixed.readOnly) throw new Error(`Harmonic mix smoke failed: ${JSON.stringify(mixed)}`);
+  if (mixed.optionCount !== 3 || mixed.type !== 'smart' || mixed.strategy !== 'harmonic' || mixed.resolved < 3 || !mixed.readOnly || !mixed.cleared || !mixed.linkedMixEmpty) throw new Error(`Harmonic mix smoke failed: ${JSON.stringify(mixed)}`);
   const sources = [wavBase64(220), wavBase64(330)];
   const analyzed = await win.webContents.executeJavaScript(`(async () => {
     const toBlobUrl = encoded => URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], { type:'audio/wav' }));

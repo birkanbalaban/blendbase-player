@@ -463,6 +463,7 @@
           <button class="btn btn-secondary" id="add-folder-btn" onclick="openFolder()"><span class="icon">folder_open</span>Add Folder</button>
           <button class="btn btn-secondary hidden" id="analyze-playlist-btn" onclick="toggleActivePlaylistAnalysis()"><span class="icon">speed</span><span>Analyze Playlist &amp; Mood</span></button>
           <button class="btn btn-secondary hidden" id="mix-suggestions-btn" onclick="openMixSuggestions(null, S.activePlaylistId)"><span class="icon">conversion_path</span><span>Mix Suggestions</span></button>
+          <button class="btn btn-secondary hidden" id="clear-playlist-btn" onclick="clearPlaylist(null, S.activePlaylistId)"><span class="icon">playlist_remove</span><span>Clear Playlist</span></button>
           <button class="btn btn-primary" id="play-all-btn" onclick="playCurrentContext()"><span class="icon icon-fill">play_arrow</span><span id="play-all-label">Play All</span></button>
         </div>
       </div>
@@ -1157,6 +1158,23 @@ function deletePlaylist(event, playlistId) {
   showToast(dependentIds.size ? `Playlist and ${dependentIds.size} linked mix${dependentIds.size === 1 ? '' : 'es'} deleted` : 'Playlist deleted', 'delete');
 }
 
+function clearPlaylist(event, playlistId) {
+  event?.stopPropagation?.();
+  const playlist = S.myPlaylists.find(item => item.id === playlistId && item.type === 'manual');
+  if (!playlist?.trackIds.length) return;
+  if (!confirm(`Remove all ${playlist.trackIds.length} tracks from "${playlist.name}"? The playlist itself will be kept.`)) return;
+  const result = SonicGlassPlaylists.clearTracks(S.myPlaylists, playlist.id);
+  S.myPlaylists = result.playlists;
+  if (!result.removed || !persistPlaylists()) return;
+  if (S.activePlaylistId === playlist.id) {
+    cancelPreload();
+    S.queue = SonicGlassQueue.create();
+    renderLibrary();
+  }
+  if (S.view === 'playlists') renderPlaylists();
+  showToast(`${result.removed} track${result.removed === 1 ? '' : 's'} removed from ${playlist.name}`, 'playlist_remove');
+}
+
 function openPlaylistPicker(trackId) {
   const list = document.getElementById('playlist-picker-list');
   list.innerHTML = '';
@@ -1505,7 +1523,8 @@ function renderMyPlaylists() {
     const isMix = SonicGlassHarmonicMix.isMixRules(pl.smartRules);
     const badge = pl.type === 'smart' ? `<span class="source-chip" style="background:rgba(150,204,255,0.2);color:var(--secondary);">${isMix ? 'MIX' : 'SMART'}</span>` : '';
     const mixButton = pl.type === 'manual' ? '<button class="track-action-btn playlist-mix-btn" title="Create mix suggestions"><span class="icon">conversion_path</span></button>' : '';
-    div.innerHTML = `<div class="playlist-card-art" style="width:100%;aspect-ratio:1;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;border-radius:8px;margin-bottom:12px;position:relative;overflow:hidden;"><div style="position:absolute;left:8px;top:8px;z-index:1;">${badge}</div><div style="position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:1;">${mixButton}<button class="track-action-btn playlist-edit-btn" title="Edit playlist"><span class="icon">edit</span></button><button class="track-action-btn playlist-delete-btn" title="Delete playlist"><span class="icon">delete</span></button></div></div><div class="album-title">${escapeHtml(pl.name)}</div><div class="album-artist">${resolvedTrackIds.length} tracks${pl.description ? ' · ' + escapeHtml(pl.description) : ''}</div>`;
+    const clearButton = pl.type === 'manual' && pl.trackIds.length ? '<button class="track-action-btn playlist-clear-btn" title="Clear playlist"><span class="icon">playlist_remove</span></button>' : '';
+    div.innerHTML = `<div class="playlist-card-art" style="width:100%;aspect-ratio:1;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;border-radius:8px;margin-bottom:12px;position:relative;overflow:hidden;"><div style="position:absolute;left:8px;top:8px;z-index:1;">${badge}</div><div style="position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:1;">${mixButton}${clearButton}<button class="track-action-btn playlist-edit-btn" title="Edit playlist"><span class="icon">edit</span></button><button class="track-action-btn playlist-delete-btn" title="Delete playlist"><span class="icon">delete</span></button></div></div><div class="album-title">${escapeHtml(pl.name)}</div><div class="album-artist">${resolvedTrackIds.length} tracks${pl.description ? ' · ' + escapeHtml(pl.description) : ''}</div>`;
     const artContainer = div.querySelector('.playlist-card-art');
     const addFallbackArt = () => artContainer.insertAdjacentHTML('afterbegin', '<span class="icon" style="font-size:48px;color:var(--on-surface-muted);">queue_music</span>');
     if (art) {
@@ -1521,6 +1540,7 @@ function renderMyPlaylists() {
     div.querySelector('.playlist-edit-btn').addEventListener('click', event => editPlaylist(event, pl.id));
     div.querySelector('.playlist-delete-btn').addEventListener('click', event => deletePlaylist(event, pl.id));
     div.querySelector('.playlist-mix-btn')?.addEventListener('click', event => openMixSuggestions(event, pl.id));
+    div.querySelector('.playlist-clear-btn')?.addEventListener('click', event => clearPlaylist(event, pl.id));
     if (pl.type !== 'smart') makePlaylistDropTarget(div, pl.id);
     div.draggable = !query;
     div.addEventListener('dragstart', event => event.dataTransfer.setData('application/x-sonicglass-playlist', pl.id));
@@ -1603,6 +1623,7 @@ function renderLibrary() {
   const contextTrackIds = filteredIndices.map(i => S.tracks[i].id);
   document.getElementById('analyze-playlist-btn').classList.toggle('hidden', !S.activePlaylistId || activePlaylist?.type === 'smart');
   document.getElementById('mix-suggestions-btn').classList.toggle('hidden', !S.activePlaylistId || activePlaylist?.type !== 'manual');
+  document.getElementById('clear-playlist-btn').classList.toggle('hidden', !S.activePlaylistId || activePlaylist?.type !== 'manual' || !activePlaylist.trackIds.length);
   document.getElementById('play-all-label').textContent = S.activePlaylistId ? 'Play Playlist' : 'Play All';
   filteredIndices.forEach((i) => {
     const t = S.tracks[i];
