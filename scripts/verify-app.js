@@ -44,6 +44,7 @@ if (!main.includes('contextIsolation: true')) failures.push('contextIsolation mu
 if (!main.includes('nodeIntegration: false')) failures.push('nodeIntegration must remain disabled');
 if (!main.includes("server.listen(8888, '127.0.0.1')")) failures.push('OAuth callback server binding is missing');
 if (!main.includes('setWindowOpenHandler')) failures.push('Popup navigation policy is missing');
+if (!main.includes("ipcMain.handle('file:show-in-folder'")) failures.push('Finder reveal handler is missing');
 if (!main.includes("preload: path.join(__dirname, 'empty-preload.js')")) failures.push('OAuth popups must use the empty preload');
 
 const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');

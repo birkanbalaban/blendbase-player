@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -26,6 +26,11 @@ function registerSecureStore() {
   ipcMain.handle('secure-store:remove', (_event, key) => {
     try { return store.remove(key); }
     catch (error) { console.error('[secure-store] remove failed:', error.message); return false; }
+  });
+  ipcMain.handle('file:show-in-folder', (_event, filePath) => {
+    if (typeof filePath !== 'string' || !path.isAbsolute(filePath) || !fs.existsSync(filePath)) return false;
+    shell.showItemInFolder(path.normalize(filePath));
+    return true;
   });
   const normalBounds = new Map();
   ipcMain.handle('window:set-mini', (event, enabled) => {

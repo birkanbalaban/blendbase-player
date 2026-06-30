@@ -803,6 +803,7 @@
   <div class="menu-item hidden" id="remove-from-playlist-action" onclick="handleMenuAction('remove_from_playlist')"><span class="icon">playlist_remove</span> Remove from This Playlist</div>
   <div class="menu-item" onclick="handleMenuAction('go_artist')"><span class="icon">person</span> Go to Artist</div>
   <div class="menu-item" onclick="handleMenuAction('lyrics')"><span class="icon">subject</span> Show Lyrics</div>
+  <div class="menu-item hidden" id="show-in-finder-action" onclick="handleMenuAction('show_in_finder')"><span class="icon">folder_open</span> Show in Finder</div>
   <div class="menu-item hidden" id="edit-metadata-action" onclick="handleMenuAction('edit_metadata')"><span class="icon">edit_note</span> Edit Metadata</div>
 </div>
 
@@ -2572,6 +2573,7 @@ function openTrackMenu(e, idx) {
   const activePlaylist = S.myPlaylists.find(playlist => playlist.id === S.activePlaylistId);
   document.getElementById('remove-from-playlist-action').classList.toggle('hidden', !S.activePlaylistId || activePlaylist?.type === 'smart');
   document.getElementById('edit-metadata-action').classList.toggle('hidden', S.tracks[idx]?.src !== 'local');
+  document.getElementById('show-in-finder-action').classList.toggle('hidden', S.tracks[idx]?.src !== 'local' || !S.tracks[idx]?.filePath);
   menu.classList.remove('hidden');
   const rect = e.currentTarget.getBoundingClientRect();
   const menuRect = menu.getBoundingClientRect();
@@ -2606,6 +2608,10 @@ function handleMenuAction(action) {
     showToast('Removed from playlist', 'playlist_remove');
   } else if (action === 'edit_metadata') {
     openMetadataModal(t.id);
+  } else if (action === 'show_in_finder') {
+    const reveal = window.fileSystem?.showInFolder?.(t.filePath);
+    if (!reveal) showToast('Finder integration is unavailable', 'error');
+    else Promise.resolve(reveal).then(shown => showToast(shown ? 'Revealed in Finder' : 'File is no longer available', shown ? 'folder_open' : 'error'));
   } else if (action === 'go_artist') {
     navigateTo('artists');
     openArtist(t.artist);
@@ -3741,6 +3747,7 @@ function pictureToUrl(picture) {
 }
 
 async function buildLocalTrack(file, dirName, relativePath, fileHandle) {
+  const filePath = window.fileSystem?.getPathForFile?.(file) || '';
   const playable = await SonicGlassAiffPlayback.prepare(file, async buffer => {
     const module = await import('./node_modules/@audio/decode-aiff/decode-aiff.js');
     return module.default(buffer);
@@ -3764,6 +3771,7 @@ async function buildLocalTrack(file, dirName, relativePath, fileHandle) {
     src: 'local',
     fileUrl,
     fileName: file.name,
+    filePath,
     playbackFormat: playable.converted ? 'wav' : '',
     fileHandle: fileHandle || null
   }), S.metadataOverrides);

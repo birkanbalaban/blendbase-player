@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('secureStore', {
   get: key => ipcRenderer.invoke('secure-store:get', key),
@@ -8,4 +8,12 @@ contextBridge.exposeInMainWorld('secureStore', {
 
 contextBridge.exposeInMainWorld('windowControls', {
   setMiniMode: enabled => ipcRenderer.invoke('window:set-mini', Boolean(enabled))
+});
+
+contextBridge.exposeInMainWorld('fileSystem', {
+  getPathForFile: file => {
+    try { return webUtils.getPathForFile(file); }
+    catch (_) { return ''; }
+  },
+  showInFolder: filePath => ipcRenderer.invoke('file:show-in-folder', filePath)
 });

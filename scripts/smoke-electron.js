@@ -168,7 +168,7 @@ async function run() {
   })()`);
   if (!sidebarDeleted.buttonFound || !sidebarDeleted.removed) throw new Error(`Sidebar playlist delete smoke failed: ${JSON.stringify(sidebarDeleted)}`);
   const contextRemoved = await win.webContents.executeJavaScript(`(() => {
-    S.tracks = [{id:'context-track',title:'Context Track',artist:'Test',album:'Test',src:'local',dur:'1:00'}];
+    S.tracks = [{id:'context-track',title:'Context Track',artist:'Test',album:'Test',src:'local',dur:'1:00',filePath:${JSON.stringify(path.join(root, 'index.html'))}}];
     S.myPlaylists = [{id:'context-playlist',name:'Context Playlist',description:'',art:'',type:'manual',smartRules:null,trackIds:['context-track'],createdAt:1,updatedAt:1}];
     S.activePlaylistId = 'context-playlist';
     S.view = 'library';
@@ -178,10 +178,11 @@ async function run() {
     const menuRect = document.getElementById('track-menu').getBoundingClientRect();
     const menuVisible = !document.getElementById('track-menu').classList.contains('hidden');
     const removeVisible = !document.getElementById('remove-from-playlist-action').classList.contains('hidden');
+    const finderVisible = !document.getElementById('show-in-finder-action').classList.contains('hidden');
     document.getElementById('remove-from-playlist-action').click();
-    return { menuVisible, removeVisible, menuOnscreen:menuRect.left >= 0 && menuRect.top >= 0 && menuRect.right <= innerWidth && menuRect.bottom <= innerHeight, removed:S.myPlaylists[0].trackIds.length === 0 };
+    return { menuVisible, removeVisible, finderVisible, menuOnscreen:menuRect.left >= 0 && menuRect.top >= 0 && menuRect.right <= innerWidth && menuRect.bottom <= innerHeight, removed:S.myPlaylists[0].trackIds.length === 0 };
   })()`);
-  if (!contextRemoved.menuVisible || !contextRemoved.removeVisible || !contextRemoved.menuOnscreen || !contextRemoved.removed) throw new Error(`Playlist action menu smoke failed: ${JSON.stringify(contextRemoved)}`);
+  if (!contextRemoved.menuVisible || !contextRemoved.removeVisible || !contextRemoved.finderVisible || !contextRemoved.menuOnscreen || !contextRemoved.removed) throw new Error(`Playlist action menu smoke failed: ${JSON.stringify(contextRemoved)}`);
   const sources = [wavBase64(220), wavBase64(330)];
   const analyzed = await win.webContents.executeJavaScript(`(async () => {
     const toBlobUrl = encoded => URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], { type:'audio/wav' }));
