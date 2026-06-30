@@ -915,6 +915,7 @@ const S = {
   sc: { token: null, tokenRecord: null, refreshPromise: null, userId: null, name: null },
   tracks: [], localTracks: [], spotifyTracks: [], scTracks: [],
   localSelectedTrackIds: new Set(),
+  localSelectionAnchorId: null,
   queue: SonicGlassQueue.create(),
   sessionSettings: SonicGlassSettings.readSettings(localStorage),
   pendingSeekProgress: 0,
@@ -3756,6 +3757,15 @@ function localTrackIdsForDrag(trackId) {
     : [trackId];
 }
 
+function localTrackRange(anchorId, targetId) {
+  const anchor = S.localTracks.findIndex(track => track.id === anchorId);
+  const target = S.localTracks.findIndex(track => track.id === targetId);
+  if (anchor < 0 || target < 0) return [targetId];
+  const start = Math.min(anchor, target);
+  const end = Math.max(anchor, target);
+  return S.localTracks.slice(start, end + 1).map(track => track.id);
+}
+
 function renderLocalTracks() {
   const list = document.getElementById('local-track-list');
   list.innerHTML = '';
@@ -3766,13 +3776,22 @@ function renderLocalTracks() {
     row.dataset.trackId = track.id;
     row.innerHTML = `<td><div class="track-num-cell"><span class="t-num">${index + 1}</span><span class="icon t-play">play_arrow</span></div></td><td>${escapeHtml(track.title)}</td><td class="artist-cell">${escapeHtml(track.artist)}</td><td class="album-cell">${escapeHtml(track.album)}</td><td class="key-cell tc">${track.key || '--'}</td><td class="bpm-cell tc">${track.bpm || '--'}</td><td class="dur-cell">${track.dur}</td>`;
     row.addEventListener('click', event => {
+      if (event.shiftKey) {
+        const range = localTrackRange(S.localSelectionAnchorId || track.id, track.id);
+        const selected = event.ctrlKey || event.metaKey ? new Set(S.localSelectedTrackIds) : new Set();
+        range.forEach(id => selected.add(id));
+        setLocalTrackSelection([...selected]);
+        return;
+      }
       if (event.ctrlKey || event.metaKey) {
         const selected = new Set(S.localSelectedTrackIds);
         if (selected.has(track.id)) selected.delete(track.id); else selected.add(track.id);
         setLocalTrackSelection([...selected]);
+        S.localSelectionAnchorId = track.id;
         return;
       }
       setLocalTrackSelection([]);
+      S.localSelectionAnchorId = track.id;
       loadTrack(libraryIndex, contextIds);
     });
     makeTrackDraggable(row, () => localTrackIdsForDrag(track.id));
@@ -3789,6 +3808,7 @@ async function loadLocalEntries(entries, dirName) {
   }
   const found = [];
   S.localSelectedTrackIds.clear();
+  S.localSelectionAnchorId = null;
   let failed = 0;
   for (const entry of entries) {
     try { found.push(await buildLocalTrack(entry.file, dirName, entry.path, entry.handle)); }
@@ -4167,13 +4187,17 @@ document.addEventListener('keydown', e => {
     if (!document.getElementById('playlist-modal').classList.contains('hidden')) return closePlaylistModal();
     if (!document.getElementById('playlist-picker-modal').classList.contains('hidden')) return closePlaylistPicker();
     if (!document.getElementById('mix-suggestions-modal').classList.contains('hidden')) return closeMixSuggestions();
-    if (S.view === 'local' && S.localSelectedTrackIds.size) return setLocalTrackSelection([]);
+    if (S.view === 'local' && S.localSelectedTrackIds.size) {
+      S.localSelectionAnchorId = null;
+      return setLocalTrackSelection([]);
+    }
     if (S.miniMode) return toggleMiniPlayer();
   }
   if (editing) return;
   if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey) && S.view === 'local') {
     e.preventDefault();
     setLocalTrackSelection(S.localTracks.map(track => track.id));
+    S.localSelectionAnchorId = S.localTracks[0]?.id || null;
     showToast(`${S.localTracks.length} local track${S.localTracks.length === 1 ? '' : 's'} selected`, 'select_all');
     return;
   }

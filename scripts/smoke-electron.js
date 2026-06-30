@@ -161,14 +161,21 @@ async function run() {
     S.tracks = [...S.localTracks];
     S.view = 'local';
     renderLocalTracks();
+    const first = document.querySelector('[data-track-id="select-a"]');
+    const last = document.querySelector('[data-track-id="select-c"]');
+    first.dispatchEvent(new MouseEvent('click', { ctrlKey:true, bubbles:true }));
+    last.dispatchEvent(new MouseEvent('click', { shiftKey:true, bubbles:true }));
+    const shiftSelected = S.localSelectedTrackIds.size;
+    setLocalTrackSelection([]);
     document.dispatchEvent(new KeyboardEvent('keydown', { code:'KeyA', key:'a', ctrlKey:true, bubbles:true }));
     return {
+      shiftSelected,
       selected:S.localSelectedTrackIds.size,
       highlighted:document.querySelectorAll('#local-track-list tr.selected-track').length,
       dragged:localTrackIdsForDrag('select-b')
     };
   })()`);
-  if (selectedLocal.selected !== 3 || selectedLocal.highlighted !== 3 || selectedLocal.dragged.join(',') !== 'select-a,select-b,select-c') throw new Error(`Local select-all smoke failed: ${JSON.stringify(selectedLocal)}`);
+  if (selectedLocal.shiftSelected !== 3 || selectedLocal.selected !== 3 || selectedLocal.highlighted !== 3 || selectedLocal.dragged.join(',') !== 'select-a,select-b,select-c') throw new Error(`Local multi-select smoke failed: ${JSON.stringify(selectedLocal)}`);
   await win.webContents.executeJavaScript(`(() => {
     const toBlobUrl = encoded => URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], { type:'audio/wav' }));
     S.settings.crossfade = false;
