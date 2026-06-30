@@ -5,7 +5,9 @@ const Playlists = require('../playlist-manager');
 test('creates, adds, deduplicates and removes tracks', () => {
   const created = Playlists.create([], 'Warm Up', 10);
   let state = Playlists.addTrack(created.playlists, created.playlist.id, 't1', 11);
+  assert.deepEqual(state.addedTrackIds, ['t1']);
   state = Playlists.addTrack(state.playlists, created.playlist.id, 't1', 12);
+  assert.deepEqual(state.addedTrackIds, []);
   assert.deepEqual(state.playlists[0].trackIds, ['t1']);
   assert.deepEqual(Playlists.removeTrack(state.playlists, created.playlist.id, 't1', 13)[0].trackIds, []);
 });
@@ -16,6 +18,7 @@ test('adds multiple dropped tracks while preserving source order', () => {
   const dropped = Playlists.addTracks(state.playlists, created.playlist.id, ['a', 'existing', 'b', 'a'], 12);
 
   assert.equal(dropped.added, 2);
+  assert.deepEqual(dropped.addedTrackIds, ['a', 'b']);
   assert.deepEqual(dropped.playlists[0].trackIds, ['existing', 'a', 'b']);
   assert.equal(Playlists.addTracks(dropped.playlists, 'missing', ['c'], 13).added, 0);
 });

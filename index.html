@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://sdk.scdn.co; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; media-src 'self' https: blob:; connect-src 'self' https: wss:; frame-src https://w.soundcloud.com; img-src 'self' https: data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://sdk.scdn.co; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; media-src 'self' https: blob:; connect-src 'self' https: wss: blob:; frame-src https://w.soundcloud.com; img-src 'self' https: data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none';">
 <title>SonicGlass — Premium Music Player</title>
 <meta name="description" content="Premium music player with Spotify & SoundCloud integration"/>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
@@ -855,6 +855,8 @@
 <script src="playback-stats.js"></script>
 <script src="preload-coordinator.js"></script>
 <script src="audio-analyzer.js"></script>
+<script src="track-analysis-store.js"></script>
+<script src="analysis-queue.js"></script>
 <script src="queue-manager.js"></script>
 <script src="local-library-store.js"></script>
 <script src="settings-manager.js"></script>
@@ -923,6 +925,7 @@ const DEMO = [
   { id:'d4', title:'Subatomic Resonance', artist:'Deep Pulse', album:'Void Theory', dur:'6:30', secs:390, key:'1A', keyType:'blue', art:'https://lh3.googleusercontent.com/aida-public/AB6AXuCIZt3c7Jodwx4rbOLygikWiPtTFXIuvXyxlWXR-Vbl8K9wOlqxDWNO3vuATU_jx0w5uBape9aKVPEPyvektXkSrKAOnu-THHDwL2JcRRObq_E1mOZdAhcjTW8qO7_8Nnq4vHchQ5EVhiva7b_wwZdMQ3gM9bLkcd3N5X8TB2W_sBRS_R5BX8xWzk5ilS4_mo9EVLMzwMPTKLNoa72ZGekhPLiOchmHxJn9EFB128k3mcZ3bHRcMpNfPhuZ6cra9c87kO3SBheiaaam', src:'demo', demoUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3' },
   { id:'d5', title:'Liquid Architecture', artist:'Aura Sculpt', album:'Flow State', dur:'3:58', secs:238, key:'10B', keyType:'blue', art:'https://lh3.googleusercontent.com/aida-public/AB6AXuC-PaCchudBWq4Y19tv-j23Rznr9_gMpKSS7wZgVqwqbIP-8I0JjFULH0hPoiUF7ajJQ8uCWj1O4PNdPdamsXcAXcB14jXb6VvgiSI3EqyIpU_xDwkbLxednC7y94KP6sbl7S3hMobYR6_J1Ma6PAhJG7Pood4b-8_OoxBGPDmLWRqZrvHe02ioX6zKyGnRg-yTZNn_g8idCSPx1g48i-MU-_hlN4STBFDfTzJybMqjOZbc_4vvEQWtTSRrZR4IatsURVea8vkjyWjg', src:'demo', demoUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3' },
 ];
+DEMO.forEach(applyTrackAnalysis);
 S.tracks = [...DEMO];
 
 // ================================================================
@@ -1022,6 +1025,7 @@ function addTracksToPlaylist(playlistId, trackIds) {
   S.myPlaylists = result.playlists;
   if (result.added) {
     persistPlaylists();
+    queueTrackAnalysis(result.addedTrackIds);
     if (S.view === 'playlists') renderPlaylists();
     else if (S.activePlaylistId === playlistId) renderLibrary();
   }
@@ -1149,6 +1153,7 @@ function openPlaylistPicker(trackId) {
       const result = SonicGlassPlaylists.addTrack(S.myPlaylists, playlist.id, trackId);
       S.myPlaylists = result.playlists;
       persistPlaylists();
+      if (result.changed) queueTrackAnalysis(result.addedTrackIds);
       closePlaylistPicker();
       showToast(result.changed ? `Added to ${playlist.name}` : `Already in ${playlist.name}`, result.changed ? 'playlist_add_check' : 'info');
     });
@@ -1522,6 +1527,7 @@ function renderLibrary() {
                 : t.src === 'local' ? '<span class="source-chip chip-local">LOCAL</span>' : '';
     // table row
     const tr = document.createElement('tr');
+    tr.dataset.trackId = t.id;
     if (isActive) tr.classList.add('active-track');
     tr.innerHTML = `
       <td><div class="track-num-cell">
@@ -1634,6 +1640,7 @@ function openArtist(name) {
   tracks.forEach((track, index) => {
     const libraryIndex = S.tracks.findIndex(item => item.id === track.id);
     const row = document.createElement('tr');
+    row.dataset.trackId = track.id;
     row.innerHTML = `<td>${index + 1}</td><td class="title-cell">${escapeHtml(track.title)}</td><td class="album-cell">${escapeHtml(track.album || '')}</td><td class="tc">${track.key || '--'}</td><td class="tc">${track.bpm || '--'}</td><td class="dur-cell">${track.dur || ''}</td>`;
     row.addEventListener('click', () => loadTrack(libraryIndex, ids));
     makeTrackDraggable(row, [track.id]);
@@ -1991,6 +1998,7 @@ async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode =
   const requestId = trackLoadGate.begin();
   S.trackIdx = idx;
   const t = S.tracks[idx];
+  applyTrackAnalysis(t);
   S.loadedTrackId = t.id;
   if (Array.isArray(contextTrackIds)) { cancelPreload(); S.queue = SonicGlassQueue.create(contextTrackIds, t.id); }
   else if (!S.queue.trackIds.includes(t.id)) S.queue = SonicGlassQueue.create(S.tracks.map(track => track.id), t.id);
@@ -2035,6 +2043,7 @@ async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode =
     } else {
       srcUrl = t.fileUrl || t.demoUrl;
     }
+    t.analysisUrl = srcUrl;
     
     if (srcUrl) {
       if (audioCtx && audioCtx.state === 'suspended') {
@@ -2091,9 +2100,7 @@ async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode =
       }
       
       // Analyze BPM if not present
-      if ((!t.bpm || t.moodBar?.length !== 1000) && (t.src === 'local' || t.src === 'demo' || t.src === 'sc')) {
-        analyzeBPM(srcUrl, S.trackIdx);
-      }
+      if (!isTrackAnalysisComplete(t)) queueTrackAnalysis([t.id], { priority: 'high' });
       
       if (S.playing || autoplay) play();
       scheduleNextPreload();
@@ -3098,7 +3105,7 @@ async function loadSpotifyTab(tab, btnEl) {
   if (tab === 'liked') {
     const data = await spotifyFetch('/me/tracks?limit=50');
     if (!data) { area.innerHTML = '<div class="empty"><span class="icon">error</span><div class="empty-title">Could not load</div></div>'; return; }
-    const tracks = data.items.map(i => ({
+    const tracks = data.items.map(i => applyTrackAnalysis({
       id: i.track.id, uri: i.track.uri,
       title: i.track.name,
       artist: i.track.artists.map(a=>a.name).join(', '),
@@ -3134,7 +3141,7 @@ async function loadSpotifyTab(tab, btnEl) {
   if (tab === 'recent') {
     const data = await spotifyFetch('/me/player/recently-played?limit=50');
     if (!data) { area.innerHTML = '<div class="empty"><span class="icon">error</span><div class="empty-title">Could not load</div></div>'; return; }
-    const tracks = data.items.map(i => ({
+    const tracks = data.items.map(i => applyTrackAnalysis({
       id: i.track.id, uri: i.track.uri,
       title: i.track.name,
       artist: i.track.artists.map(a=>a.name).join(', '),
@@ -3151,7 +3158,7 @@ async function loadSpotifyTab(tab, btnEl) {
 async function loadSpotifyPlaylist(id) {
   const data = await spotifyFetch('/playlists/' + id + '/tracks?limit=50');
   if (!data) return;
-  const tracks = data.items.filter(i=>i.track).map(i => ({
+  const tracks = data.items.filter(i=>i.track).map(i => applyTrackAnalysis({
     id: i.track.id, uri: i.track.uri,
     title: i.track.name,
     artist: i.track.artists.map(a=>a.name).join(', '),
@@ -3453,7 +3460,7 @@ async function loadSCTab(tab, btnEl) {
 
 function renderSCTracks(tracks, container) {
   if (!tracks.length) { container.innerHTML = '<div class="empty"><span class="icon">music_off</span><div class="empty-title">No tracks found</div></div>'; return; }
-  const mapped = tracks.map(t => ({
+  const mapped = tracks.map(t => applyTrackAnalysis({
     id: 'sc_' + t.id, scId: t.id,
     title: t.title, artist: t.user?.username || 'Unknown',
     album: '', art: t.artwork_url ? t.artwork_url.replace('large','t300x300') : '',
@@ -3533,34 +3540,37 @@ async function disconnectSC(notify = true) {
 //  LOCAL FILES
 // ================================================================
 function loadAnalysisCache() {
-  try { return JSON.parse(localStorage.getItem('sg_track_analysis_v1') || '{}'); }
-  catch (_) { return {}; }
+  return SonicGlassTrackAnalysisStore.read(localStorage);
 }
 
 function applyTrackAnalysis(track) {
-  const cached = loadAnalysisCache()[track.id];
-  if (cached) {
-    Object.assign(track, cached);
-    track.moodBar = SonicGlassAudioAnalyzer.decodeMoodBar(cached.moodBar);
-  }
-  return track;
+  return SonicGlassTrackAnalysisStore.apply(localStorage, track, SonicGlassAudioAnalyzer);
 }
 
 function saveTrackAnalysis(track) {
-  const cache = loadAnalysisCache();
-  cache[track.id] = {
-    bpm: track.bpm,
-    bpmConfidence: track.bpmConfidence,
-    key: track.key,
-    keyConfidence: track.keyConfidence,
-    keyType: track.keyType,
-    loudnessDb: track.loudnessDb,
-    peakDb: track.peakDb,
-    gainDb: track.gainDb,
-    moodBar: SonicGlassAudioAnalyzer.encodeMoodBar(track.moodBar),
-    analysisStatus: track.analysisStatus
-  };
-  localStorage.setItem('sg_track_analysis_v1', JSON.stringify(cache));
+  return SonicGlassTrackAnalysisStore.save(localStorage, track, SonicGlassAudioAnalyzer);
+}
+
+function isTrackAnalysisComplete(track) {
+  return SonicGlassTrackAnalysisStore.isComplete(track, SonicGlassAudioAnalyzer);
+}
+
+function updateTrackAnalysisRows(track) {
+  document.querySelectorAll('tr[data-track-id]').forEach(row => {
+    if (row.dataset.trackId !== track.id) return;
+    const keyCell = row.querySelector('.key-cell');
+    const bpmCell = row.querySelector('.bpm-cell');
+    if (keyCell) {
+      keyCell.replaceChildren();
+      if (track.key) {
+        const badge = document.createElement('span');
+        badge.className = `key-badge kb-${track.keyType || 'red'}`;
+        badge.textContent = track.key;
+        keyCell.appendChild(badge);
+      } else keyCell.textContent = '--';
+    }
+    if (bpmCell) bpmCell.textContent = track.bpm || '--';
+  });
 }
 
 document.getElementById('browse-btn')?.addEventListener('click', event => { event.stopPropagation(); openFolder(); });
@@ -3816,7 +3826,7 @@ function cancelAnalysis() {
   document.getElementById('analysis-progress').textContent = 'Cancelling analysis…';
 }
 
-async function analyzeBPM(url, idx) {
+async function analyzeBPM(url, trackId) {
   try {
     if (!url) throw new Error('No analyzable audio source');
     const response = await SonicGlassNetwork.fetchWithTimeout(fetch, url, {}, 30000);
@@ -3829,13 +3839,13 @@ async function analyzeBPM(url, idx) {
     // Analyze a bounded window to keep large local libraries responsive.
     const channelData = audioBuffer.getChannelData(0);
     const sampleRate = audioBuffer.sampleRate;
-    const start = Math.min(channelData.length, sampleRate * 15);
+    const start = channelData.length > sampleRate * 20 ? sampleRate * 15 : 0;
     const end = Math.min(channelData.length, start + sampleRate * 45);
     const samples = new Float32Array(channelData.subarray(start, end));
     const moodWindowSize = 256;
     const moodSamples = SonicGlassAudioAnalyzer.sampleMoodWindows(channelData, null, moodWindowSize, sampleRate);
     const result = await runAnalysisInWorker(samples, sampleRate, moodSamples, moodWindowSize);
-    const track = S.tracks[idx];
+    const track = S.tracks.find(item => item.id === trackId);
     if (!track) return false;
     track.bpm = result.bpm;
     track.bpmConfidence = result.bpmConfidence;
@@ -3847,29 +3857,64 @@ async function analyzeBPM(url, idx) {
     track.gainDb = result.gainDb;
     track.moodBar = result.moodBar || [];
     track.analysisStatus = 'complete';
-    saveTrackAnalysis(track);
-    if (idx === S.trackIdx) applyCurrentNormalization();
-    if (idx === S.trackIdx) updateAnalysisSummary(track);
-    if (idx === S.trackIdx) renderMoodBar(track);
+    if (!saveTrackAnalysis(track)) showToast('Analysis complete, but the mood cache is full', 'warning');
+    const idx = S.tracks.findIndex(item => item.id === trackId);
+    if (S.tracks[S.trackIdx]?.id === trackId) applyCurrentNormalization();
+    if (S.tracks[S.trackIdx]?.id === trackId) updateAnalysisSummary(track);
+    if (S.tracks[S.trackIdx]?.id === trackId) renderMoodBar(track);
+    updateTrackAnalysisRows(track);
     const cell = document.getElementById(`bpm-cell-${idx}`);
     if (cell) cell.textContent = track.bpm || '--';
     return true;
   } catch (e) {
     if (e.name === 'AbortError') {
-      if (S.tracks[idx]) S.tracks[idx].analysisStatus = 'idle';
+      const track = S.tracks.find(item => item.id === trackId);
+      if (track) track.analysisStatus = 'idle';
       return null;
     }
     console.error("BPM analysis failed:", e);
-    if (S.tracks[idx]) S.tracks[idx].analysisStatus = 'error';
+    const track = S.tracks.find(item => item.id === trackId);
+    if (track) track.analysisStatus = 'error';
     return false;
   }
+}
+
+async function analysisSourceForTrack(track) {
+  if (!track || !['local', 'demo', 'sc'].includes(track.src)) return '';
+  if (track.analysisUrl) return track.analysisUrl;
+  if (track.src === 'sc') {
+    track.analysisUrl = await resolveSoundCloudStream(track.scId);
+    return track.analysisUrl;
+  }
+  return track.fileUrl || track.demoUrl || '';
+}
+
+async function runQueuedTrackAnalysis(trackId) {
+  const track = S.tracks.find(item => item.id === trackId);
+  if (!track || !['local', 'demo', 'sc'].includes(track.src) || isTrackAnalysisComplete(track)) return true;
+  track.analysisStatus = 'analyzing';
+  return analyzeBPM(await analysisSourceForTrack(track), trackId);
+}
+
+const trackAnalysisQueue = SonicGlassAnalysisQueue.create(
+  runQueuedTrackAnalysis,
+  trackId => isTrackAnalysisComplete(S.tracks.find(track => track.id === trackId))
+);
+
+function queueTrackAnalysis(trackIds, options = {}) {
+  const analyzable = [...new Set(trackIds || [])].filter(trackId => {
+    const track = S.tracks.find(item => item.id === trackId);
+    if (track) applyTrackAnalysis(track);
+    return track && ['local', 'demo', 'sc'].includes(track.src) && !isTrackAnalysisComplete(track);
+  });
+  return trackAnalysisQueue.enqueueMany(analyzable, options);
 }
 
 async function analyzeTrackSet(trackIds, label) {
   if (S.analysisRun) return;
   const candidates = trackIds
     .map(id => S.tracks.findIndex(track => track.id === id))
-    .filter(index => index >= 0 && ['local', 'demo'].includes(S.tracks[index].src));
+    .filter(index => index >= 0 && ['local', 'demo', 'sc'].includes(S.tracks[index].src));
   if (!candidates.length) return showToast('No locally analyzable tracks in this selection', 'info');
   const progress = document.getElementById('analysis-progress');
   progress.classList.remove('hidden');
@@ -3882,7 +3927,7 @@ async function analyzeTrackSet(trackIds, label) {
     const track = S.tracks[index];
     progress.textContent = `${label}: ${position + 1}/${candidates.length} · ${track.title}`;
     track.analysisStatus = 'analyzing';
-    const success = await analyzeBPM(track.fileUrl || track.demoUrl, index);
+    const success = await trackAnalysisQueue.enqueue(track.id, { priority: 'high' });
     if (success === null || S.analysisRun.cancelled) break;
     if (success) completed++; else failed++;
   }

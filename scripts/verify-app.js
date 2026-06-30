@@ -12,6 +12,7 @@ const required = [
   'oauth-redirect.js',
   'crossfade-policy.js',
   'playlist-manager.js', 'queue-manager.js', 'audio-analyzer.js',
+  'track-analysis-store.js', 'analysis-queue.js',
   'smart-playlist.js', 'playback-stats.js',
   'preload-coordinator.js',
   'audio-analyzer-worker.js', 'local-library-store.js', 'settings-manager.js',

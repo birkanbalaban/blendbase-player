@@ -61,12 +61,13 @@
       changed = true;
       return { ...playlist, trackIds: [...playlist.trackIds, trackId], updatedAt: now };
     });
-    return { playlists: next, changed };
+    return { playlists: next, changed, addedTrackIds: changed ? [trackId] : [] };
   }
 
   function addTracks(playlists, playlistId, trackIds, now = Date.now()) {
     const additions = normalizeTrackIds(trackIds);
     let added = 0;
+    let addedTrackIds = [];
     const next = playlists.map(playlist => {
       if (playlist.id !== playlistId) return playlist;
       if (playlist.type === 'smart') return playlist;
@@ -79,9 +80,10 @@
       }
       if (!unique.length) return playlist;
       added = unique.length;
+      addedTrackIds = unique;
       return { ...playlist, trackIds: [...playlist.trackIds, ...unique], updatedAt: now };
     });
-    return { playlists: next, added };
+    return { playlists: next, added, addedTrackIds };
   }
 
   function removeTrack(playlists, playlistId, trackId, now = Date.now()) {

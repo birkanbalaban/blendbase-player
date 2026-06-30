@@ -1,9 +1,12 @@
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const screenshotPath = process.env.SONICGLASS_SMOKE_SCREENSHOT || path.join(root, 'release', 'smart-playlist-smoke.png');
+const smokeProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'sonicglass-smoke-'));
+app.setPath('userData', smokeProfile);
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 function wavBase64(frequency) {
@@ -67,12 +70,27 @@ async function run() {
   })()`);
   if (created.type !== 'smart' || created.storedTrackCount !== 0 || created.resolvedTrackCount !== 5 || created.renderedRows !== 5 || !created.preloadEligible) throw new Error(`Smart playlist smoke failed: ${JSON.stringify(created)}`);
   const sources = [wavBase64(220), wavBase64(330)];
+  const analyzed = await win.webContents.executeJavaScript(`(async () => {
+    const toBlobUrl = encoded => URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], { type:'audio/wav' }));
+    const track = { id:'smoke-analysis', title:'Analyze Me', artist:'Test', album:'Test', src:'local', fileUrl:toBlobUrl(${JSON.stringify(sources[0])}), secs:1.2, dur:'0:01' };
+    S.tracks = [track];
+    S.myPlaylists = [{ id:'smoke-playlist', name:'Smoke Playlist', type:'manual', trackIds:[], createdAt:1, updatedAt:1 }];
+    addTracksToPlaylist('smoke-playlist', [track.id]);
+    const deadline = Date.now() + 10000;
+    while (!isTrackAnalysisComplete(track) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
+    const stored = loadAnalysisCache()[track.id];
+    track.bpm = null; track.key = null; track.moodBar = []; track.analysisStatus = 'idle';
+    applyTrackAnalysis(track);
+    renderMoodBar(track);
+    return { complete:isTrackAnalysisComplete(track), stored:Boolean(stored), moodLength:track.moodBar.length, canvasWidth:document.getElementById('mood-bar').width };
+  })()`);
+  if (!analyzed.complete || !analyzed.stored || analyzed.moodLength !== 1000 || analyzed.canvasWidth !== 1000) throw new Error(`Automatic analysis cache smoke failed: ${JSON.stringify(analyzed)}`);
   await win.webContents.executeJavaScript(`(() => {
     const toBlobUrl = encoded => URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], { type:'audio/wav' }));
     S.settings.crossfade = false;
     S.tracks = [
-      { id:'smoke-1', title:'Smoke One', artist:'Test', album:'Test', src:'local', fileUrl:toBlobUrl(${JSON.stringify(sources[0])}), secs:1.2, dur:'0:01', bpm:120, moodBar:Array.from({length:1000},()=>[40,80,120]) },
-      { id:'smoke-2', title:'Smoke Two', artist:'Test', album:'Test', src:'local', fileUrl:toBlobUrl(${JSON.stringify(sources[1])}), secs:1.2, dur:'0:01', bpm:120, moodBar:Array.from({length:1000},()=>[40,80,120]) }
+      { id:'smoke-1', title:'Smoke One', artist:'Test', album:'Test', src:'local', fileUrl:toBlobUrl(${JSON.stringify(sources[0])}), secs:1.2, dur:'0:01', bpm:120, moodBar:Array.from({length:1000},()=>[40,80,120]), analysisStatus:'complete' },
+      { id:'smoke-2', title:'Smoke Two', artist:'Test', album:'Test', src:'local', fileUrl:toBlobUrl(${JSON.stringify(sources[1])}), secs:1.2, dur:'0:01', bpm:120, moodBar:Array.from({length:1000},()=>[40,80,120]), analysisStatus:'complete' }
     ];
     loadTrack(0, ['smoke-1','smoke-2']);
   })()`);
@@ -82,11 +100,13 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 300));
   const transitioned = await win.webContents.executeJavaScript(`(() => { const audio = activeAudio === 'A' ? audioA : audioB; return { loadedTrackId:S.loadedTrackId, activeSourceIsBlob:audio.src.startsWith('blob:'), currentTime:audio.currentTime, duration:audio.duration, paused:audio.paused, playing:S.playing }; })()`);
   if (!['loading','ready'].includes(preloaded.status) || preloaded.trackId !== 'smoke-2' || transitioned.loadedTrackId !== 'smoke-2') throw new Error(`Preload playback smoke failed: ${JSON.stringify({ preloaded, transitioned })}`);
-  console.log(JSON.stringify({ opened, created, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
+  console.log(JSON.stringify({ opened, created, analyzed, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
   win.destroy();
+  fs.rmSync(smokeProfile, { recursive: true, force: true });
 }
 
 app.whenReady().then(run).then(() => app.quit()).catch(error => {
   console.error(error.stack || error);
+  fs.rmSync(smokeProfile, { recursive: true, force: true });
   app.exit(1);
 });
