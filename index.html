@@ -230,6 +230,8 @@
   .album-card:hover .art-overlay{opacity:1;}
   .art-play{font-size:38px;color:white;}
   .art-key{position:absolute;top:7px;right:7px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;backdrop-filter:blur(10px);}
+  .grid-track-menu{position:absolute;top:7px;left:7px;z-index:3;background:rgba(10,10,12,0.7);color:white;opacity:0;}
+  .art-wrap:hover .grid-track-menu,.grid-track-menu:focus-visible{opacity:1;}
   .card-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px;}
   .active-card .card-title{color:var(--primary);}
   .card-artist{font-size:11.5px;color:var(--on-surface-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -792,16 +794,17 @@
         <button class="ctrl-btn" title="Expand" onclick="toggleFullScreen()"><span class="icon">open_in_full</span></button>
   </div>
 
-  <!-- Track Context Menu -->
-  <div id="track-menu" class="track-menu hidden">
-    <div class="menu-item" onclick="handleMenuAction('play_next')"><span class="icon">playlist_play</span> Play Next</div>
-    <div class="menu-item" onclick="handleMenuAction('add_to_playlist')"><span class="icon">playlist_add</span> Add to Playlist</div>
-    <div class="menu-item" onclick="handleMenuAction('go_artist')"><span class="icon">person</span> Go to Artist</div>
-    <div class="menu-item" onclick="handleMenuAction('lyrics')"><span class="icon">subject</span> Show Lyrics</div>
-    <div class="menu-item hidden" id="edit-metadata-action" onclick="handleMenuAction('edit_metadata')"><span class="icon">edit_note</span> Edit Metadata</div>
-    <div class="menu-item hidden" id="remove-from-playlist-action" onclick="handleMenuAction('remove_from_playlist')"><span class="icon">playlist_remove</span> Remove from Playlist</div>
-  </div>
 </footer>
+
+<!-- Track Context Menu -->
+<div id="track-menu" class="track-menu hidden">
+  <div class="menu-item" onclick="handleMenuAction('play_next')"><span class="icon">playlist_play</span> Play Next</div>
+  <div class="menu-item" onclick="handleMenuAction('add_to_playlist')"><span class="icon">playlist_add</span> Add to Playlist</div>
+  <div class="menu-item hidden" id="remove-from-playlist-action" onclick="handleMenuAction('remove_from_playlist')"><span class="icon">playlist_remove</span> Remove from This Playlist</div>
+  <div class="menu-item" onclick="handleMenuAction('go_artist')"><span class="icon">person</span> Go to Artist</div>
+  <div class="menu-item" onclick="handleMenuAction('lyrics')"><span class="icon">subject</span> Show Lyrics</div>
+  <div class="menu-item hidden" id="edit-metadata-action" onclick="handleMenuAction('edit_metadata')"><span class="icon">edit_note</span> Edit Metadata</div>
+</div>
 
 <!-- Playlist Creation Modal -->
 <div id="playlist-modal" class="hidden" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);backdrop-filter:blur(5px);z-index:9999;display:flex;align-items:center;justify-content:center;">
@@ -1667,7 +1670,7 @@ function renderLibrary() {
         <button class="track-action-btn ${isFavorite(t.id) ? 'liked' : ''}" onclick="toggleTrackLike(event, ${i})">
           <span class="icon">${isFavorite(t.id) ? 'favorite' : 'favorite_border'}</span>
         </button>
-        <button class="track-action-btn" onclick="openTrackMenu(event, ${i})">
+        <button class="track-action-btn" title="Track actions" aria-label="Actions for ${escapeHtml(t.title)}" onclick="openTrackMenu(event, ${i})">
           <span class="icon">more_vert</span>
         </button>
       </td>`;
@@ -1705,6 +1708,7 @@ function renderLibrary() {
       <div class="art-wrap">
         <img class="art-img" src="${t.art||''}" alt="${t.title}" onerror="this.src=''"/>
         <div class="art-overlay"><span class="icon icon-fill art-play">play_circle</span></div>
+        <button class="track-action-btn grid-track-menu" title="Track actions" aria-label="Actions for ${escapeHtml(t.title)}" onclick="openTrackMenu(event, ${i})"><span class="icon">more_vert</span></button>
         ${t.key ? `<span class="art-key kb-${t.keyType}">${t.key}</span>` : ''}
       </div>
       <div class="card-title">${t.title}</div>

@@ -173,14 +173,15 @@ async function run() {
     S.activePlaylistId = 'context-playlist';
     S.view = 'library';
     renderLibrary();
-    const row = document.querySelector('#track-list tr[data-track-id="context-track"]');
-    row.dispatchEvent(new MouseEvent('contextmenu', { clientX:240, clientY:220, button:2, bubbles:true, cancelable:true }));
+    const button = document.querySelector('#track-list tr[data-track-id="context-track"] button[title="Track actions"]');
+    button.click();
+    const menuRect = document.getElementById('track-menu').getBoundingClientRect();
     const menuVisible = !document.getElementById('track-menu').classList.contains('hidden');
     const removeVisible = !document.getElementById('remove-from-playlist-action').classList.contains('hidden');
-    handleMenuAction('remove_from_playlist');
-    return { menuVisible, removeVisible, removed:S.myPlaylists[0].trackIds.length === 0 };
+    document.getElementById('remove-from-playlist-action').click();
+    return { menuVisible, removeVisible, menuOnscreen:menuRect.left >= 0 && menuRect.top >= 0 && menuRect.right <= innerWidth && menuRect.bottom <= innerHeight, removed:S.myPlaylists[0].trackIds.length === 0 };
   })()`);
-  if (!contextRemoved.menuVisible || !contextRemoved.removeVisible || !contextRemoved.removed) throw new Error(`Playlist context remove smoke failed: ${JSON.stringify(contextRemoved)}`);
+  if (!contextRemoved.menuVisible || !contextRemoved.removeVisible || !contextRemoved.menuOnscreen || !contextRemoved.removed) throw new Error(`Playlist action menu smoke failed: ${JSON.stringify(contextRemoved)}`);
   const sources = [wavBase64(220), wavBase64(330)];
   const analyzed = await win.webContents.executeJavaScript(`(async () => {
     const toBlobUrl = encoded => URL.createObjectURL(new Blob([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], { type:'audio/wav' }));
