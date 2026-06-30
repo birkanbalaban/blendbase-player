@@ -344,6 +344,7 @@
   /* CONNECT CARDS */
   .connect-card{display:flex;flex-direction:column;align-items:center;text-align:center;padding:52px 32px;border-radius:20px;border:1px dashed var(--border-glass);gap:14px;cursor:pointer;transition:all 0.22s;background:rgba(255,255,255,0.018);}
   .connect-card:hover{border-color:rgba(255,255,255,0.18);background:rgba(255,255,255,0.04);}
+  #view-local.local-file-drop-active .connect-card,#view-local.local-file-drop-active .table-wrap{outline:2px solid var(--secondary);outline-offset:3px;}
   .cc-icon-wrap{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
   .cc-title{font-family:'Hanken Grotesk',sans-serif;font-size:19px;font-weight:700;}
   .cc-desc{font-size:13px;color:var(--on-surface-muted);max-width:340px;line-height:1.65;}
@@ -470,6 +471,7 @@
         <div><div class="hero-title" id="lib-title">My Library</div><div class="hero-sub" id="lib-sub">0 tracks · Add a folder or connect a source</div></div>
         <div class="hero-actions">
           <button class="btn btn-secondary" id="add-folder-btn" onclick="openFolder()"><span class="icon">folder_open</span>Add Folder</button>
+          <button class="btn btn-secondary" id="add-files-btn" onclick="openFiles()"><span class="icon">audio_file</span>Add Files</button>
           <button class="btn btn-secondary hidden" id="analyze-playlist-btn" onclick="toggleActivePlaylistAnalysis()"><span class="icon">speed</span><span>Analyze Playlist &amp; Mood</span></button>
           <button class="btn btn-secondary hidden" id="mix-suggestions-btn" onclick="openMixSuggestions(null, S.activePlaylistId)"><span class="icon">conversion_path</span><span>Mix Suggestions</span></button>
           <button class="btn btn-secondary hidden" id="clear-playlist-btn" onclick="clearPlaylist(null, S.activePlaylistId)"><span class="icon">playlist_remove</span><span>Clear Playlist</span></button>
@@ -511,13 +513,16 @@
       <div class="connect-card" id="local-drop-zone">
         <div class="cc-icon-wrap" style="background:rgba(150,204,255,0.13);"><span class="icon icon-xl" style="color:var(--secondary);">folder_open</span></div>
         <div class="cc-title">Add Music Folder</div>
-        <div class="cc-desc">Click to select a folder. SonicGlass will scan for MP3, FLAC, WAV, OGG, AAC and OPUS files.</div>
-        <button class="btn btn-secondary" id="browse-btn"><span class="icon">folder_open</span>Browse Folder</button>
-        <button class="btn btn-secondary hidden" id="restore-folder-btn" onclick="restoreStoredLibrary(true)"><span class="icon">lock_open</span>Restore Folder Access</button>
+        <div class="cc-desc">Choose files or a folder, or drop them here. Supports MP3, FLAC, WAV, AIFF, AIF, OGG, AAC, M4A and OPUS.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;"><button class="btn btn-secondary" id="browse-btn"><span class="icon">folder_open</span>Browse Folder</button><button class="btn btn-secondary" id="browse-files-btn"><span class="icon">audio_file</span>Add Files</button></div>
+        <button class="btn btn-secondary hidden" id="restore-folder-btn" onclick="restoreStoredLibrary(true)"><span class="icon">lock_open</span>Restore Access</button>
       </div>
       <div id="local-tracks-section" class="hidden" style="margin-top:24px;">
         <div class="page-hero" style="padding:0; margin-bottom:16px;">
           <div class="hero-actions">
+            <button class="btn btn-secondary" onclick="openFolder()"><span class="icon">folder_open</span>Add Folder</button>
+            <button class="btn btn-secondary" onclick="openFiles()"><span class="icon">audio_file</span>Add Files</button>
+            <button class="btn btn-secondary hidden" id="restore-files-btn" onclick="restoreStoredLibrary(true)"><span class="icon">lock_open</span>Restore Access</button>
             <button class="btn btn-secondary" id="analyze-local-btn" onclick="toggleLocalAnalysis()"><span class="icon">speed</span><span>Analyze BPM, Key, Loudness &amp; Mood</span></button>
           </div>
         </div>
@@ -3691,6 +3696,7 @@ function updateTrackAnalysisRows(track) {
 }
 
 document.getElementById('browse-btn')?.addEventListener('click', event => { event.stopPropagation(); openFolder(); });
+document.getElementById('browse-files-btn')?.addEventListener('click', event => { event.stopPropagation(); openFiles(); });
 document.getElementById('local-drop-zone')?.addEventListener('click', openFolder);
 
 function readAudioDuration(url) {
@@ -3800,48 +3806,105 @@ function renderLocalTracks() {
   setLocalTrackSelection([...S.localSelectedTrackIds]);
 }
 
-async function loadLocalEntries(entries, dirName) {
+async function loadLocalEntries(entries, dirName, append = false) {
   showToast('Reading metadata from ' + dirName + '…', 'folder_open');
-  for (const track of S.localTracks) {
-    if (track.fileUrl?.startsWith('blob:')) URL.revokeObjectURL(track.fileUrl);
-    if (track.art?.startsWith('blob:')) URL.revokeObjectURL(track.art);
+  if (!append) {
+    for (const track of S.localTracks) {
+      if (track.fileUrl?.startsWith('blob:')) URL.revokeObjectURL(track.fileUrl);
+      if (track.art?.startsWith('blob:')) URL.revokeObjectURL(track.art);
+    }
   }
   const found = [];
   S.localSelectedTrackIds.clear();
   S.localSelectionAnchorId = null;
   let failed = 0;
   for (const entry of entries) {
-    try { found.push(await buildLocalTrack(entry.file, dirName, entry.path, entry.handle)); }
+    try { found.push(await buildLocalTrack(entry.file, entry.groupName || dirName, entry.path, entry.handle)); }
     catch (error) { failed++; console.error('Local track import failed:', entry.path, error); }
     document.getElementById('local-badge').textContent = found.length + '/' + entries.length;
   }
-  S.localTracks = found;
-  S.tracks = [...DEMO, ...found, ...S.spotifyTracks, ...S.scTracks];
-  document.getElementById('local-badge').textContent = found.length;
-  document.getElementById('local-drop-zone').classList.toggle('hidden', found.length > 0);
-  document.getElementById('local-tracks-section').classList.toggle('hidden', found.length === 0);
+  const combined = append ? [...S.localTracks] : [];
+  const existingIds = new Set(combined.map(track => track.id));
+  let addedCount = 0;
+  for (const track of found) {
+    if (existingIds.has(track.id)) {
+      if (track.fileUrl?.startsWith('blob:')) URL.revokeObjectURL(track.fileUrl);
+      if (track.art?.startsWith('blob:')) URL.revokeObjectURL(track.art);
+      continue;
+    }
+    existingIds.add(track.id);
+    combined.push(track);
+    addedCount++;
+  }
+  S.localTracks = combined;
+  S.tracks = [...DEMO, ...combined, ...S.spotifyTracks, ...S.scTracks];
+  document.getElementById('local-badge').textContent = combined.length;
+  document.getElementById('local-drop-zone').classList.toggle('hidden', combined.length > 0);
+  document.getElementById('local-tracks-section').classList.toggle('hidden', combined.length === 0);
   renderLocalTracks();
   renderLibrary();
-  showToast(`Found ${found.length} audio files${failed ? ` · ${failed} skipped` : ''}`, failed ? 'warning' : 'library_music');
-  return found;
+  showToast(`${append ? 'Added' : 'Found'} ${append ? addedCount : combined.length} audio files${failed ? ` · ${failed} skipped` : ''}`, failed ? 'warning' : 'library_music');
+  return combined;
 }
 
 async function restoreStoredLibrary(requestPermission = false) {
   if (!window.indexedDB) return false;
   try {
     const handle = await SonicGlassLocalLibrary.getDirectoryHandle(indexedDB);
-    if (!handle) return false;
-    const permission = await SonicGlassLocalLibrary.getPermission(handle, requestPermission);
-    const restoreButton = document.getElementById('restore-folder-btn');
-    restoreButton.classList.toggle('hidden', permission === 'granted');
-    if (permission !== 'granted') return false;
-    const entries = await SonicGlassLocalLibrary.collectAudioFiles(handle);
-    await loadLocalEntries(entries, handle.name || 'Local Folder');
+    const fileHandles = await SonicGlassLocalLibrary.getFileHandles(indexedDB);
+    const entries = [];
+    let needsPermission = false;
+    if (handle) {
+      const permission = await SonicGlassLocalLibrary.getPermission(handle, requestPermission);
+      needsPermission ||= permission !== 'granted';
+      if (permission === 'granted') entries.push(...(await SonicGlassLocalLibrary.collectAudioFiles(handle)).map(entry => ({ ...entry, groupName:handle.name || 'Local Folder' })));
+    }
+    const selectedFiles = await collectSelectedFileEntries(fileHandles, requestPermission);
+    entries.push(...selectedFiles.entries);
+    needsPermission ||= selectedFiles.needsPermission;
+    syncRestoreAccessButtons(needsPermission);
+    if (!entries.length) return false;
+    await loadLocalEntries(entries, 'Local Music');
     return true;
   } catch (error) {
     console.error('Library restore failed:', error);
     return false;
   }
+}
+
+async function collectSelectedFileEntries(handles, requestPermission = false) {
+  const entries = [];
+  let needsPermission = false;
+  for (const handle of handles || []) {
+    const permission = await SonicGlassLocalLibrary.getPermission(handle, requestPermission);
+    needsPermission ||= permission !== 'granted';
+    if (permission !== 'granted') continue;
+    try {
+      const file = await handle.getFile();
+      if (SonicGlassLocalLibrary.isAudioFileName(file.name)) entries.push(individualFileEntry(file, handle));
+    } catch (_) {}
+  }
+  return { entries, needsPermission };
+}
+
+function syncRestoreAccessButtons(visible) {
+  document.getElementById('restore-folder-btn')?.classList.toggle('hidden', !visible);
+  document.getElementById('restore-files-btn')?.classList.toggle('hidden', !visible);
+}
+
+function individualFileEntry(file, handle = null) {
+  return {
+    file,
+    handle,
+    groupName: 'Selected Files',
+    path: `files/${file.name}:${file.size || 0}:${file.lastModified || 0}`
+  };
+}
+
+async function persistSelectedFileHandles(handles) {
+  if (!window.indexedDB || !handles?.length) return;
+  const existing = await SonicGlassLocalLibrary.getFileHandles(indexedDB);
+  await SonicGlassLocalLibrary.saveFileHandles(indexedDB, await SonicGlassLocalLibrary.mergeFileHandles(existing, handles));
 }
 
 async function openFolder() {
@@ -3850,7 +3913,9 @@ async function openFolder() {
       const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
       await SonicGlassLocalLibrary.saveDirectoryHandle(indexedDB, handle);
       const entries = await SonicGlassLocalLibrary.collectAudioFiles(handle);
-      await loadLocalEntries(entries, handle.name || 'Local Folder');
+      const selectedFiles = await collectSelectedFileEntries(await SonicGlassLocalLibrary.getFileHandles(indexedDB));
+      syncRestoreAccessButtons(selectedFiles.needsPermission);
+      await loadLocalEntries([...entries.map(entry => ({ ...entry, groupName:handle.name || 'Local Folder' })), ...selectedFiles.entries], 'Local Music');
     } catch (error) {
       if (error.name !== 'AbortError') {
         console.error('Folder selection failed:', error);
@@ -3864,7 +3929,7 @@ async function openFolder() {
   input.type = 'file';
   input.webkitdirectory = true;
   input.onchange = async (e) => {
-    const files = [...e.target.files].filter(file => /\.(mp3|flac|wav|ogg|aac|m4a|opus)$/i.test(file.name));
+    const files = [...e.target.files].filter(file => SonicGlassLocalLibrary.isAudioFileName(file.name));
     let dirName = 'Local Folder';
     if (files.length > 0) {
        const pathParts = files[0].webkitRelativePath.split('/');
@@ -3874,6 +3939,82 @@ async function openFolder() {
   };
   input.click();
 }
+
+async function openFiles() {
+  if (window.showOpenFilePicker) {
+    try {
+      const handles = await window.showOpenFilePicker({
+        multiple: true,
+        types: [{ description:'Audio files', accept:{ 'audio/*': SonicGlassLocalLibrary.AUDIO_EXTENSIONS.map(extension => '.' + extension) } }]
+      });
+      await persistSelectedFileHandles(handles);
+      const entries = [];
+      for (const handle of handles) {
+        const file = await handle.getFile();
+        if (SonicGlassLocalLibrary.isAudioFileName(file.name)) entries.push(individualFileEntry(file, handle));
+      }
+      await loadLocalEntries(entries, 'Selected Files', true);
+    } catch (error) {
+      if (error.name !== 'AbortError') showToast('Could not add audio files', 'error');
+    }
+    return;
+  }
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.multiple = true;
+  input.accept = SonicGlassLocalLibrary.AUDIO_EXTENSIONS.map(extension => '.' + extension).join(',');
+  input.onchange = async event => {
+    const files = [...event.target.files].filter(file => SonicGlassLocalLibrary.isAudioFileName(file.name));
+    await loadLocalEntries(files.map(file => individualFileEntry(file)), 'Selected Files', true);
+  };
+  input.click();
+}
+
+async function importDroppedLocalItems(dataTransfer) {
+  const entries = [];
+  const fileHandles = [];
+  let directoryHandle = null;
+  const items = [...(dataTransfer.items || [])].filter(item => item.kind === 'file');
+  if (items.some(item => typeof item.getAsFileSystemHandle === 'function')) {
+    for (const item of items) {
+      const handle = await item.getAsFileSystemHandle().catch(() => null);
+      if (handle?.kind === 'directory') {
+        directoryHandle ||= handle;
+        entries.push(...(await SonicGlassLocalLibrary.collectAudioFiles(handle)).map(entry => ({ ...entry, groupName:handle.name || 'Dropped Folder' })));
+      } else if (handle?.kind === 'file') {
+        const file = await handle.getFile();
+        if (SonicGlassLocalLibrary.isAudioFileName(file.name)) {
+          fileHandles.push(handle);
+          entries.push(individualFileEntry(file, handle));
+        }
+      }
+    }
+  } else {
+    for (const file of [...(dataTransfer.files || [])]) if (SonicGlassLocalLibrary.isAudioFileName(file.name)) entries.push(individualFileEntry(file));
+  }
+  if (directoryHandle) await SonicGlassLocalLibrary.saveDirectoryHandle(indexedDB, directoryHandle);
+  await persistSelectedFileHandles(fileHandles);
+  if (entries.length) await loadLocalEntries(entries, 'Dropped Music', true);
+  else showToast('No supported audio files found', 'info');
+}
+
+const localView = document.getElementById('view-local');
+localView.addEventListener('dragover', event => {
+  if (Array.from(event.dataTransfer.types || []).includes(TRACK_DRAG_TYPE)) return;
+  if (!Array.from(event.dataTransfer.types || []).includes('Files')) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'copy';
+  localView.classList.add('local-file-drop-active');
+});
+localView.addEventListener('dragleave', event => {
+  if (!localView.contains(event.relatedTarget)) localView.classList.remove('local-file-drop-active');
+});
+localView.addEventListener('drop', async event => {
+  if (Array.from(event.dataTransfer.types || []).includes(TRACK_DRAG_TYPE)) return;
+  event.preventDefault();
+  localView.classList.remove('local-file-drop-active');
+  await importDroppedLocalItems(event.dataTransfer);
+});
 
 // ================================================================
 //  AUTH CALLBACK LISTENER (from popup)

@@ -10,10 +10,24 @@ test('recursively collects supported audio files in stable path order', async ()
   const root = directory([
     ['cover.jpg', { kind: 'file', getFile: async () => ({ name: 'cover.jpg' }) }],
     ['Disc 2', directory([['b.flac', { kind: 'file', getFile: async () => ({ name: 'b.flac' }) }]])],
+    ['master.aiff', { kind: 'file', getFile: async () => ({ name: 'master.aiff' }) }],
     ['a.mp3', { kind: 'file', getFile: async () => ({ name: 'a.mp3' }) }]
   ]);
   const files = await Library.collectAudioFiles(root);
-  assert.deepEqual(files.map(entry => entry.path), ['a.mp3', 'Disc 2/b.flac']);
+  assert.deepEqual(files.map(entry => entry.path), ['a.mp3', 'Disc 2/b.flac', 'master.aiff']);
+});
+
+test('recognizes supported individual audio formats', () => {
+  for (const name of ['track.mp3','track.flac','track.wav','track.aiff','track.aif','track.ogg','track.aac','track.m4a','track.opus']) assert.equal(Library.isAudioFileName(name), true);
+  assert.equal(Library.isAudioFileName('cover.jpg'), false);
+});
+
+test('merges persistent file handles without duplicating the same entry', async () => {
+  const first = { kind:'file', name:'a.mp3', isSameEntry: async other => other?.token === 1, token:1 };
+  const duplicate = { kind:'file', name:'a.mp3', token:1 };
+  const second = { kind:'file', name:'b.aiff', token:2 };
+  const merged = await Library.mergeFileHandles([first], [duplicate, second]);
+  assert.deepEqual(merged, [first, second]);
 });
 
 test('permission helper only requests permission when explicitly allowed', async () => {

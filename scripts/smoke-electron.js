@@ -44,10 +44,12 @@ async function run() {
       editorVisible: !document.getElementById('smart-playlist-editor').classList.contains('hidden'),
       ruleCount: document.querySelectorAll('.smart-rule-row').length,
       preview: document.getElementById('smart-preview').textContent,
+      addFilesButtons: [document.getElementById('add-files-btn'), document.getElementById('browse-files-btn')].filter(Boolean).length,
+      aiffSupported: SonicGlassLocalLibrary.isAudioFileName('smoke.aiff'),
       errors: []
     };
   })()`);
-  if (!opened.modalVisible || !opened.editorVisible || opened.ruleCount !== 1 || !/matching track/.test(opened.preview)) throw new Error(`Smart editor smoke failed: ${JSON.stringify(opened)}`);
+  if (!opened.modalVisible || !opened.editorVisible || opened.ruleCount !== 1 || !/matching track/.test(opened.preview) || opened.addFilesButtons !== 2 || !opened.aiffSupported) throw new Error(`App controls smoke failed: ${JSON.stringify(opened)}`);
   const compactEq = await win.webContents.executeJavaScript(`(() => {
     openPanelTab('eq');
     const container = document.getElementById('eq-sliders-container').getBoundingClientRect();

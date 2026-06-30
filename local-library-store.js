@@ -6,7 +6,9 @@
   const DB_NAME = 'sonicglass-library';
   const STORE_NAME = 'handles';
   const DIRECTORY_KEY = 'music-directory';
-  const AUDIO_PATTERN = /\.(mp3|flac|wav|ogg|aac|m4a|opus)$/i;
+  const FILES_KEY = 'music-files';
+  const AUDIO_EXTENSIONS = Object.freeze(['mp3','flac','wav','aiff','aif','ogg','aac','m4a','opus']);
+  const AUDIO_PATTERN = new RegExp(`\\.(${AUDIO_EXTENSIONS.join('|')})$`, 'i');
 
   function openDatabase(indexedDBRef) {
     return new Promise((resolve, reject) => {
@@ -42,6 +44,34 @@
     return withStore(indexedDBRef, 'readwrite', store => store.delete(DIRECTORY_KEY));
   }
 
+  function saveFileHandles(indexedDBRef, handles) {
+    return withStore(indexedDBRef, 'readwrite', store => store.put(Array.isArray(handles) ? handles : [], FILES_KEY));
+  }
+
+  async function getFileHandles(indexedDBRef) {
+    const handles = await withStore(indexedDBRef, 'readonly', store => store.get(FILES_KEY));
+    return Array.isArray(handles) ? handles : [];
+  }
+
+  function clearFileHandles(indexedDBRef) {
+    return withStore(indexedDBRef, 'readwrite', store => store.delete(FILES_KEY));
+  }
+
+  async function mergeFileHandles(existing, additions) {
+    const result = [...(existing || [])];
+    for (const handle of additions || []) {
+      if (!handle || handle.kind !== 'file') continue;
+      let duplicate = false;
+      for (const current of result) {
+        try {
+          if (current === handle || await current.isSameEntry?.(handle)) { duplicate = true; break; }
+        } catch (_) {}
+      }
+      if (!duplicate) result.push(handle);
+    }
+    return result;
+  }
+
   async function getPermission(handle, request = false) {
     if (!handle) return 'missing';
     const options = { mode: 'read' };
@@ -64,5 +94,9 @@
     return entries.sort((a, b) => a.path.localeCompare(b.path));
   }
 
-  return { DB_NAME, STORE_NAME, DIRECTORY_KEY, AUDIO_PATTERN, saveDirectoryHandle, getDirectoryHandle, clearDirectoryHandle, getPermission, collectAudioFiles };
+  function isAudioFileName(name) {
+    return AUDIO_PATTERN.test(String(name || ''));
+  }
+
+  return { DB_NAME, STORE_NAME, DIRECTORY_KEY, FILES_KEY, AUDIO_EXTENSIONS, AUDIO_PATTERN, isAudioFileName, saveDirectoryHandle, getDirectoryHandle, clearDirectoryHandle, saveFileHandles, getFileHandles, clearFileHandles, mergeFileHandles, getPermission, collectAudioFiles };
 });
