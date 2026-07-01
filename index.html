@@ -3877,6 +3877,15 @@ async function loadLocalEntries(entries, dirName, append = false) {
   return combined;
 }
 
+async function persistLibrarySnapshot(entries) {
+  if (!window.indexedDB) return { added:[], updated:[], removed:[], unchanged:[] };
+  const previous = await SonicGlassLocalLibrary.getSnapshot(indexedDB);
+  const current = SonicGlassLocalLibrary.snapshotEntries(entries);
+  const changes = SonicGlassLocalLibrary.diffSnapshots(previous, current);
+  await SonicGlassLocalLibrary.saveSnapshot(indexedDB, current);
+  return changes;
+}
+
 async function restoreStoredLibrary(requestPermission = false) {
   if (!window.indexedDB) return false;
   try {
@@ -3894,12 +3903,21 @@ async function restoreStoredLibrary(requestPermission = false) {
     needsPermission ||= selectedFiles.needsPermission;
     syncRestoreAccessButtons(needsPermission);
     if (!entries.length) return false;
+    const changes = await persistLibrarySnapshot(entries);
     await loadLocalEntries(entries, 'Local Music');
+    const changedCount = changes.added.length + changes.updated.length + changes.removed.length;
+    if (previousLibrarySnapshotExists(changes) && changedCount) {
+      showToast(`Library synced · ${changes.added.length} added · ${changes.updated.length} updated · ${changes.removed.length} removed`, 'sync');
+    }
     return true;
   } catch (error) {
     console.error('Library restore failed:', error);
     return false;
   }
+}
+
+function previousLibrarySnapshotExists(changes) {
+  return changes.removed.length > 0 || changes.updated.length > 0 || changes.unchanged.length > 0;
 }
 
 async function collectSelectedFileEntries(handles, requestPermission = false) {
@@ -3945,7 +3963,9 @@ async function openFolder() {
       const entries = await SonicGlassLocalLibrary.collectAudioFiles(handle);
       const selectedFiles = await collectSelectedFileEntries(await SonicGlassLocalLibrary.getFileHandles(indexedDB));
       syncRestoreAccessButtons(selectedFiles.needsPermission);
-      await loadLocalEntries([...entries.map(entry => ({ ...entry, groupName:handle.name || 'Local Folder' })), ...selectedFiles.entries], 'Local Music');
+      const libraryEntries = [...entries.map(entry => ({ ...entry, groupName:handle.name || 'Local Folder' })), ...selectedFiles.entries];
+      await persistLibrarySnapshot(libraryEntries);
+      await loadLocalEntries(libraryEntries, 'Local Music');
     } catch (error) {
       if (error.name !== 'AbortError') {
         console.error('Folder selection failed:', error);

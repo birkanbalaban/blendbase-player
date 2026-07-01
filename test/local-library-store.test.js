@@ -46,3 +46,32 @@ test('skips unreadable entries without aborting the directory scan', async () =>
   const files = await Library.collectAudioFiles(root);
   assert.deepEqual(files.map(entry => entry.path), ['ok.wav']);
 });
+
+test('builds stable snapshots and reports library changes', () => {
+  const before = Library.snapshotEntries([
+    { path:'Album/a.mp3', groupName:'Music', file:{ size:10, lastModified:1 } },
+    { path:'old.flac', groupName:'Music', file:{ size:20, lastModified:2 } }
+  ]);
+  const after = Library.snapshotEntries([
+    { path:'Album/a.mp3', groupName:'Music', file:{ size:11, lastModified:3 } },
+    { path:'new.aiff', groupName:'Music', file:{ size:30, lastModified:4 } }
+  ]);
+  assert.deepEqual(Library.diffSnapshots(before, after), {
+    added:['Music/new.aiff'],
+    updated:['Music/Album/a.mp3'],
+    removed:['Music/old.flac'],
+    unchanged:[]
+  });
+});
+
+test('normalizes malformed persisted snapshots', () => {
+  assert.deepEqual(Library.normalizeSnapshot([
+    null,
+    { path:'b.mp3', size:'bad', lastModified:2 },
+    { path:'a.mp3', size:1, lastModified:1 },
+    { size:4 }
+  ]), [
+    { path:'a.mp3', size:1, lastModified:1 },
+    { path:'b.mp3', size:0, lastModified:2 }
+  ]);
+});

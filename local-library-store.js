@@ -7,6 +7,7 @@
   const STORE_NAME = 'handles';
   const DIRECTORY_KEY = 'music-directory';
   const FILES_KEY = 'music-files';
+  const SNAPSHOT_KEY = 'library-snapshot-v1';
   const AUDIO_EXTENSIONS = Object.freeze(['mp3','flac','wav','aiff','aif','ogg','aac','m4a','opus']);
   const AUDIO_PATTERN = new RegExp(`\\.(${AUDIO_EXTENSIONS.join('|')})$`, 'i');
 
@@ -57,6 +58,48 @@
     return withStore(indexedDBRef, 'readwrite', store => store.delete(FILES_KEY));
   }
 
+  function saveSnapshot(indexedDBRef, snapshot) {
+    return withStore(indexedDBRef, 'readwrite', store => store.put(normalizeSnapshot(snapshot), SNAPSHOT_KEY));
+  }
+
+  async function getSnapshot(indexedDBRef) {
+    return normalizeSnapshot(await withStore(indexedDBRef, 'readonly', store => store.get(SNAPSHOT_KEY)));
+  }
+
+  function normalizeSnapshot(snapshot) {
+    if (!Array.isArray(snapshot)) return [];
+    return snapshot
+      .filter(item => item && typeof item.path === 'string' && item.path)
+      .map(item => ({
+        path: item.path,
+        size: Number.isFinite(item.size) ? item.size : 0,
+        lastModified: Number.isFinite(item.lastModified) ? item.lastModified : 0
+      }))
+      .sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  function snapshotEntries(entries) {
+    return normalizeSnapshot((entries || []).map(entry => ({
+      path: entry.groupName ? `${entry.groupName}/${entry.path}` : entry.path,
+      size: entry.file?.size,
+      lastModified: entry.file?.lastModified
+    })));
+  }
+
+  function diffSnapshots(previous, current) {
+    const before = new Map(normalizeSnapshot(previous).map(item => [item.path, item]));
+    const after = new Map(normalizeSnapshot(current).map(item => [item.path, item]));
+    const result = { added: [], updated: [], removed: [], unchanged: [] };
+    for (const [path, item] of after) {
+      const old = before.get(path);
+      if (!old) result.added.push(path);
+      else if (old.size !== item.size || old.lastModified !== item.lastModified) result.updated.push(path);
+      else result.unchanged.push(path);
+    }
+    for (const path of before.keys()) if (!after.has(path)) result.removed.push(path);
+    return result;
+  }
+
   async function mergeFileHandles(existing, additions) {
     const result = [...(existing || [])];
     for (const handle of additions || []) {
@@ -98,5 +141,5 @@
     return AUDIO_PATTERN.test(String(name || ''));
   }
 
-  return { DB_NAME, STORE_NAME, DIRECTORY_KEY, FILES_KEY, AUDIO_EXTENSIONS, AUDIO_PATTERN, isAudioFileName, saveDirectoryHandle, getDirectoryHandle, clearDirectoryHandle, saveFileHandles, getFileHandles, clearFileHandles, mergeFileHandles, getPermission, collectAudioFiles };
+  return { DB_NAME, STORE_NAME, DIRECTORY_KEY, FILES_KEY, SNAPSHOT_KEY, AUDIO_EXTENSIONS, AUDIO_PATTERN, isAudioFileName, saveDirectoryHandle, getDirectoryHandle, clearDirectoryHandle, saveFileHandles, getFileHandles, clearFileHandles, saveSnapshot, getSnapshot, normalizeSnapshot, snapshotEntries, diffSnapshots, mergeFileHandles, getPermission, collectAudioFiles };
 });
