@@ -75,3 +75,9 @@ test('normalizes malformed persisted snapshots', () => {
     { path:'b.mp3', size:0, lastModified:2 }
   ]);
 });
+
+test('keeps unresolved missing paths until they reappear', () => {
+  const first = Library.updateMissingPaths([], { removed:['old.mp3'], added:[], updated:[], unchanged:[] });
+  assert.deepEqual(first, ['old.mp3']);
+  assert.deepEqual(Library.updateMissingPaths(first, { removed:['gone.flac'], added:['old.mp3'], updated:[], unchanged:[] }), ['gone.flac']);
+});

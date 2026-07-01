@@ -257,7 +257,16 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 300));
   const recovered = await win.webContents.executeJavaScript(`({ loadedTrackId:S.loadedTrackId, failed:S.failedTrackIds.has('broken'), marked:S.tracks[0].playbackStatus === 'error', unavailableRow:Boolean(document.querySelector('[data-track-id="broken"].unavailable-track')) })`);
   if (recovered.loadedTrackId !== 'recovery' || !recovered.failed || !recovered.marked || !recovered.unavailableRow) throw new Error(`Playback recovery smoke failed: ${JSON.stringify(recovered)}`);
-  console.log(JSON.stringify({ opened, compactEq, settingsLayout, playableAiff, created, mixed, sidebarDeleted, contextRemoved, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, recovered, screenshotPath }));
+  const health = await win.webContents.executeJavaScript(`(() => {
+    S.missingLocalPaths = ['Smoke Library/gone.flac'];
+    navigateTo('health');
+    const summary = SonicGlassLibraryHealth.summarize(libraryHealthIssues());
+    return { ...summary, statCount:document.querySelectorAll('#health-summary .health-stat').length, badge:Number(document.getElementById('health-badge').textContent), visible:!document.getElementById('view-health').classList.contains('hidden') };
+  })()`);
+  if (!health.visible || health.statCount !== 4 || health.missing !== 1 || health.playback !== 1 || health.badge !== health.total) throw new Error(`Library health smoke failed: ${JSON.stringify(health)}`);
+  await new Promise(resolve => setTimeout(resolve, 120));
+  fs.writeFileSync(screenshotPath, (await win.webContents.capturePage()).toPNG());
+  console.log(JSON.stringify({ opened, compactEq, settingsLayout, playableAiff, created, mixed, sidebarDeleted, contextRemoved, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, recovered, health, screenshotPath }));
   win.destroy();
   fs.rmSync(smokeProfile, { recursive: true, force: true });
 }

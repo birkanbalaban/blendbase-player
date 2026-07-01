@@ -8,6 +8,7 @@
   const DIRECTORY_KEY = 'music-directory';
   const FILES_KEY = 'music-files';
   const SNAPSHOT_KEY = 'library-snapshot-v1';
+  const MISSING_KEY = 'library-missing-v1';
   const AUDIO_EXTENSIONS = Object.freeze(['mp3','flac','wav','aiff','aif','ogg','aac','m4a','opus']);
   const AUDIO_PATTERN = new RegExp(`\\.(${AUDIO_EXTENSIONS.join('|')})$`, 'i');
 
@@ -64,6 +65,25 @@
 
   async function getSnapshot(indexedDBRef) {
     return normalizeSnapshot(await withStore(indexedDBRef, 'readonly', store => store.get(SNAPSHOT_KEY)));
+  }
+
+  function normalizeMissingPaths(paths) {
+    return [...new Set((Array.isArray(paths) ? paths : []).filter(path => typeof path === 'string' && path))].sort();
+  }
+
+  function updateMissingPaths(previous, changes) {
+    const missing = new Set(normalizeMissingPaths(previous));
+    for (const path of changes?.removed || []) missing.add(path);
+    for (const kind of ['added','updated','unchanged']) for (const path of changes?.[kind] || []) missing.delete(path);
+    return [...missing].sort();
+  }
+
+  function saveMissingPaths(indexedDBRef, paths) {
+    return withStore(indexedDBRef, 'readwrite', store => store.put(normalizeMissingPaths(paths), MISSING_KEY));
+  }
+
+  async function getMissingPaths(indexedDBRef) {
+    return normalizeMissingPaths(await withStore(indexedDBRef, 'readonly', store => store.get(MISSING_KEY)));
   }
 
   function normalizeSnapshot(snapshot) {
@@ -141,5 +161,5 @@
     return AUDIO_PATTERN.test(String(name || ''));
   }
 
-  return { DB_NAME, STORE_NAME, DIRECTORY_KEY, FILES_KEY, SNAPSHOT_KEY, AUDIO_EXTENSIONS, AUDIO_PATTERN, isAudioFileName, saveDirectoryHandle, getDirectoryHandle, clearDirectoryHandle, saveFileHandles, getFileHandles, clearFileHandles, saveSnapshot, getSnapshot, normalizeSnapshot, snapshotEntries, diffSnapshots, mergeFileHandles, getPermission, collectAudioFiles };
+  return { DB_NAME, STORE_NAME, DIRECTORY_KEY, FILES_KEY, SNAPSHOT_KEY, MISSING_KEY, AUDIO_EXTENSIONS, AUDIO_PATTERN, isAudioFileName, saveDirectoryHandle, getDirectoryHandle, clearDirectoryHandle, saveFileHandles, getFileHandles, clearFileHandles, saveSnapshot, getSnapshot, normalizeSnapshot, snapshotEntries, diffSnapshots, normalizeMissingPaths, updateMissingPaths, saveMissingPaths, getMissingPaths, mergeFileHandles, getPermission, collectAudioFiles };
 });

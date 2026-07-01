@@ -160,6 +160,16 @@
   .btn-secondary{background:rgba(255,255,255,0.06);color:var(--on-surface);border:1px solid var(--border-glass);}
   .btn-secondary:hover{background:rgba(255,255,255,0.1);}
   .btn .icon{font-size:16px;}
+  .health-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--border-glass);border-bottom:1px solid var(--border-glass);margin-bottom:20px;}
+  .health-stat{padding:16px;text-align:left;background:transparent;border:0;border-right:1px solid var(--border-glass);color:var(--on-surface);cursor:pointer;font:inherit;min-width:0;}
+  .health-stat:last-child{border-right:0;}
+  .health-stat.active,.health-stat:hover{background:rgba(255,255,255,0.045);}
+  .health-stat-value{font-size:24px;font-weight:700;display:block;}
+  .health-stat-label{font-size:11px;color:var(--on-surface-muted);display:block;margin-top:3px;}
+  .health-issue{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,0.045);}
+  .health-issue:last-child{border-bottom:0;}
+  .health-issue-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .health-issue-detail{font-size:11px;color:var(--on-surface-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px;}
 
   /* TABLE */
   .table-wrap{background:var(--surface-glass);backdrop-filter:blur(12px);border-radius:16px;overflow:hidden;border:1px solid var(--border-glass);}
@@ -419,6 +429,7 @@
       <div class="nav-item" data-view="albums"><span class="icon">album</span><span>Albums</span></div>
       <div class="nav-item" data-view="artists"><span class="icon">person</span><span>Artists</span></div>
       <div class="nav-item" data-view="playlists"><span class="icon">queue_music</span><span>Playlists</span></div>
+      <div class="nav-item" data-view="health"><span class="icon">health_and_safety</span><span>Library Health</span><span class="src-badge" id="health-badge">0</span></div>
     </div>
     <div class="sidebar-section">
       <div class="section-label">Sources</div>
@@ -537,6 +548,14 @@
         <div id="analysis-progress" class="hidden" style="font-size:12px;color:var(--on-surface-variant);margin-bottom:12px;"></div>
         <div class="table-wrap"><table><thead><tr><th>#</th><th>Title</th><th>Artist</th><th>Album</th><th class="tc">Key</th><th class="tc">BPM</th><th class="tr">Duration</th></tr></thead><tbody id="local-track-list"></tbody></table></div>
       </div>
+    </div>
+
+    <!-- LIBRARY HEALTH -->
+    <div id="view-health" class="hidden">
+      <div class="page-hero"><div><div class="hero-title">Library Health</div><div class="hero-sub" id="health-sub">Local library diagnostics</div></div><div class="hero-actions"><button class="btn btn-secondary" onclick="syncLocalLibrary().then(renderLibraryHealth)"><span class="icon">sync</span>Rescan</button><button class="btn btn-primary" id="health-analyze-btn" onclick="analyzeHealthIssues()"><span class="icon">speed</span>Analyze Issues</button></div></div>
+      <div class="health-summary" id="health-summary"></div>
+      <div id="health-issue-list"></div>
+      <div class="empty hidden" id="health-empty"><span class="icon">verified</span><div class="empty-title">Library looks healthy</div><div class="empty-sub">No issues in the selected category.</div></div>
     </div>
 
     <!-- SPOTIFY -->
@@ -898,6 +917,7 @@
 <script src="analysis-queue.js"></script>
 <script src="queue-manager.js"></script>
 <script src="local-library-store.js"></script>
+<script src="library-health.js"></script>
 <script src="settings-manager.js"></script>
 <script src="library-state.js"></script>
 <script src="track-metadata.js"></script>
@@ -945,6 +965,8 @@ const S = {
   playbackSession: null,
   metadataOverrides: SonicGlassTrackMetadata.load(localStorage),
   failedTrackIds: new Set(),
+  missingLocalPaths: [],
+  healthFilter: 'all',
   activePlaylistId: null,
   searchQuery: '',
   settings: {
@@ -980,7 +1002,7 @@ function navigateTo(v) {
   document.querySelectorAll('.nav-item[data-view]').forEach(n => n.classList.remove('active'));
   const ni = document.querySelector('.nav-item[data-view="' + v + '"]');
   if (ni) ni.classList.add('active');
-  const titles = { library:'Library', albums:'Albums', artists:'Artists', playlists:'Playlists', local:'Local Files', spotify:'Spotify', soundcloud:'SoundCloud', settings:'Settings' };
+  const titles = { library:'Library', albums:'Albums', artists:'Artists', playlists:'Playlists', local:'Local Files', health:'Library Health', spotify:'Spotify', soundcloud:'SoundCloud', settings:'Settings' };
   document.getElementById('page-title').textContent = titles[v] || v;
   document.getElementById('hdr-tabs').style.display = ['library','albums'].includes(v) ? 'flex' : 'none';
   S.view = v;
@@ -989,6 +1011,7 @@ function navigateTo(v) {
   if (v === 'albums') renderAlbums();
   if (v === 'artists') renderArtists();
   if (v === 'playlists') renderPlaylists();
+  if (v === 'health') renderLibraryHealth();
 }
 document.querySelectorAll('.nav-item[data-view]').forEach(n => {
   if (n.dataset.view !== 'library') n.addEventListener('click', () => navigateTo(n.dataset.view));
@@ -2184,6 +2207,7 @@ function handlePlaybackFailure(trackId, reason = 'playback') {
   S.failedTrackIds.add(trackId);
   const track = S.tracks.find(item => item.id === trackId);
   if (track) track.playbackStatus = 'error';
+  updateHealthBadge();
   cancelPreload();
   renderLibrary();
   renderLocalTracks();
@@ -3957,22 +3981,32 @@ async function loadLocalEntries(entries, dirName, append = false, options = {}) 
   document.getElementById('local-tracks-section').classList.toggle('hidden', combined.length === 0);
   renderLocalTracks();
   renderLibrary();
+  updateHealthBadge();
   if (!options.silent) showToast(`${append ? 'Added' : 'Found'} ${append ? addedCount : combined.length} audio files${failed ? ` · ${failed} skipped` : ''}`, failed ? 'warning' : 'library_music');
   return combined;
 }
 
-async function persistLibrarySnapshot(entries) {
+async function persistLibrarySnapshot(entries, options = {}) {
   if (!window.indexedDB) return { added:[], updated:[], removed:[], unchanged:[] };
   const previous = await SonicGlassLocalLibrary.getSnapshot(indexedDB);
   const current = SonicGlassLocalLibrary.snapshotEntries(entries);
   const changes = SonicGlassLocalLibrary.diffSnapshots(previous, current);
-  await SonicGlassLocalLibrary.saveSnapshot(indexedDB, current);
+  const previousMissing = options.resetMissing ? [] : await SonicGlassLocalLibrary.getMissingPaths(indexedDB);
+  const missing = options.resetMissing ? [] : SonicGlassLocalLibrary.updateMissingPaths(previousMissing, changes);
+  await Promise.all([
+    SonicGlassLocalLibrary.saveSnapshot(indexedDB, current),
+    SonicGlassLocalLibrary.saveMissingPaths(indexedDB, missing)
+  ]);
+  S.missingLocalPaths = missing;
+  updateHealthBadge();
   return changes;
 }
 
 async function restoreStoredLibrary(requestPermission = false, options = {}) {
   if (!window.indexedDB) return false;
   try {
+    S.missingLocalPaths = await SonicGlassLocalLibrary.getMissingPaths(indexedDB);
+    updateHealthBadge();
     const handle = await SonicGlassLocalLibrary.getDirectoryHandle(indexedDB);
     const fileHandles = await SonicGlassLocalLibrary.getFileHandles(indexedDB);
     const entries = [];
@@ -4069,7 +4103,7 @@ async function openFolder() {
       const selectedFiles = await collectSelectedFileEntries(await SonicGlassLocalLibrary.getFileHandles(indexedDB));
       syncRestoreAccessButtons(selectedFiles.needsPermission);
       const libraryEntries = [...entries.map(entry => ({ ...entry, groupName:handle.name || 'Local Folder' })), ...selectedFiles.entries];
-      await persistLibrarySnapshot(libraryEntries);
+      await persistLibrarySnapshot(libraryEntries, { resetMissing:true });
       await loadLocalEntries(libraryEntries, 'Local Music');
     } catch (error) {
       if (error.name !== 'AbortError') {
@@ -4170,6 +4204,49 @@ localView.addEventListener('drop', async event => {
   localView.classList.remove('local-file-drop-active');
   await importDroppedLocalItems(event.dataTransfer);
 });
+
+function libraryHealthIssues() {
+  return SonicGlassLibraryHealth.inspect(S.localTracks, S.missingLocalPaths);
+}
+
+function updateHealthBadge() {
+  const total = SonicGlassLibraryHealth.summarize(libraryHealthIssues()).total;
+  const badge = document.getElementById('health-badge');
+  if (badge) badge.textContent = total;
+  document.getElementById('health-sub')?.replaceChildren(document.createTextNode(total ? `${total} issues need attention` : 'No local library issues'));
+}
+
+function setHealthFilter(kind) {
+  S.healthFilter = SonicGlassLibraryHealth.KINDS.includes(kind) ? kind : 'all';
+  renderLibraryHealth();
+}
+
+function renderLibraryHealth() {
+  const issues = libraryHealthIssues();
+  const summary = SonicGlassLibraryHealth.summarize(issues);
+  updateHealthBadge();
+  const labels = { missing:'Missing files', playback:'Playback errors', analysis:'Analysis needed', artwork:'Missing artwork' };
+  const icons = { missing:'file_open', playback:'error', analysis:'speed', artwork:'image_not_supported' };
+  document.getElementById('health-summary').innerHTML = SonicGlassLibraryHealth.KINDS.map(kind => `<button class="health-stat ${S.healthFilter === kind ? 'active' : ''}" type="button" onclick="setHealthFilter('${kind}')"><span class="health-stat-value">${summary[kind]}</span><span class="health-stat-label">${labels[kind]}</span></button>`).join('');
+  const visible = S.healthFilter === 'all' ? issues : issues.filter(issue => issue.kind === S.healthFilter);
+  const list = document.getElementById('health-issue-list');
+  list.innerHTML = '';
+  for (const issue of visible) {
+    const row = document.createElement('div');
+    row.className = 'health-issue';
+    row.innerHTML = `<span class="icon" style="color:var(--on-surface-muted);">${icons[issue.kind]}</span><div style="min-width:0;"><div class="health-issue-title">${escapeHtml(issue.title)}</div><div class="health-issue-detail">${escapeHtml(issue.detail)}</div></div><span class="source-chip">${labels[issue.kind]}</span>`;
+    list.appendChild(row);
+  }
+  document.getElementById('health-empty').classList.toggle('hidden', visible.length > 0);
+  document.getElementById('health-analyze-btn').disabled = summary.analysis === 0;
+}
+
+async function analyzeHealthIssues() {
+  const ids = [...new Set(libraryHealthIssues().filter(issue => issue.kind === 'analysis' && issue.trackId).map(issue => issue.trackId))];
+  if (!ids.length) return showToast('No analysis issues found', 'check_circle');
+  await analyzeTrackSet(ids, 'Library health');
+  renderLibraryHealth();
+}
 
 // ================================================================
 //  AUTH CALLBACK LISTENER (from popup)
@@ -4317,6 +4394,7 @@ async function analyzeBPM(url, trackId) {
     track.gainDb = result.gainDb;
     track.moodBar = result.moodBar || [];
     track.analysisStatus = 'complete';
+    updateHealthBadge();
     if (!saveTrackAnalysis(track)) showToast('Analysis complete, but the mood cache is full', 'warning');
     const idx = S.tracks.findIndex(item => item.id === trackId);
     if (S.tracks[S.trackIdx]?.id === trackId) applyCurrentNormalization();
@@ -4335,6 +4413,7 @@ async function analyzeBPM(url, trackId) {
     console.error("BPM analysis failed:", e);
     const track = S.tracks.find(item => item.id === trackId);
     if (track) track.analysisStatus = 'error';
+    updateHealthBadge();
     return false;
   }
 }

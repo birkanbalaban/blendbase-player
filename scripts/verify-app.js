@@ -19,7 +19,7 @@ const required = [
   'preload-coordinator.js',
   'playback-error-policy.js',
   'audio-analyzer-worker.js', 'local-library-store.js', 'settings-manager.js',
-  'library-state.js', 'track-metadata.js', 'oauth-token-manager.js', 'network-utils.js', 'request-gate.js'
+  'library-state.js', 'library-health.js', 'track-metadata.js', 'oauth-token-manager.js', 'network-utils.js', 'request-gate.js'
 ];
 
 const failures = [];
