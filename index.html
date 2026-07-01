@@ -139,6 +139,8 @@
   .search-input:focus{border-color:rgba(255,179,175,0.38) !important;background:rgba(10,12,15,0.8) !important;box-shadow:0 0 0 3px rgba(255,179,175,0.07) !important;}
   .icon-btn{width:33px;height:33px;display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;color:var(--on-surface-muted);transition:all 0.13s;border:none;background:transparent;}
   .icon-btn:hover{background:rgba(255,255,255,0.07);color:var(--on-surface);}
+  .icon-btn:disabled{opacity:0.55;cursor:default;}
+  .icon-btn.syncing .icon{animation:spin 0.7s linear infinite;}
   .view-toggle{display:flex;gap:2px;background:rgba(255,255,255,0.04);border-radius:8px;padding:3px;border:1px solid var(--border-glass);}
   .view-btn{width:27px;height:27px;display:flex;align-items:center;justify-content:center;border-radius:6px;cursor:pointer;color:var(--on-surface-muted);transition:all 0.13s;border:none;background:transparent;}
   .view-btn:hover{color:var(--on-surface);}
@@ -525,6 +527,7 @@
           <div class="hero-actions">
             <button class="btn btn-secondary" onclick="openFolder()"><span class="icon">folder_open</span>Add Folder</button>
             <button class="btn btn-secondary" onclick="openFiles()"><span class="icon">audio_file</span>Add Files</button>
+            <button class="icon-btn" id="sync-local-btn" type="button" title="Rescan local library" aria-label="Rescan local library" onclick="syncLocalLibrary()"><span class="icon">sync</span></button>
             <button class="btn btn-secondary hidden" id="restore-files-btn" onclick="restoreStoredLibrary(true)"><span class="icon">lock_open</span>Restore Access</button>
             <button class="btn btn-secondary" id="analyze-local-btn" onclick="toggleLocalAnalysis()"><span class="icon">speed</span><span>Analyze BPM, Key, Loudness &amp; Mood</span></button>
           </div>
@@ -3836,8 +3839,8 @@ function renderLocalTracks() {
   setLocalTrackSelection([...S.localSelectedTrackIds]);
 }
 
-async function loadLocalEntries(entries, dirName, append = false) {
-  showToast('Reading metadata from ' + dirName + '…', 'folder_open');
+async function loadLocalEntries(entries, dirName, append = false, options = {}) {
+  if (!options.silent) showToast('Reading metadata from ' + dirName + '…', 'folder_open');
   if (!append) {
     for (const track of S.localTracks) {
       if (track.fileUrl?.startsWith('blob:')) URL.revokeObjectURL(track.fileUrl);
@@ -3873,7 +3876,7 @@ async function loadLocalEntries(entries, dirName, append = false) {
   document.getElementById('local-tracks-section').classList.toggle('hidden', combined.length === 0);
   renderLocalTracks();
   renderLibrary();
-  showToast(`${append ? 'Added' : 'Found'} ${append ? addedCount : combined.length} audio files${failed ? ` · ${failed} skipped` : ''}`, failed ? 'warning' : 'library_music');
+  if (!options.silent) showToast(`${append ? 'Added' : 'Found'} ${append ? addedCount : combined.length} audio files${failed ? ` · ${failed} skipped` : ''}`, failed ? 'warning' : 'library_music');
   return combined;
 }
 
@@ -3886,33 +3889,52 @@ async function persistLibrarySnapshot(entries) {
   return changes;
 }
 
-async function restoreStoredLibrary(requestPermission = false) {
+async function restoreStoredLibrary(requestPermission = false, options = {}) {
   if (!window.indexedDB) return false;
   try {
     const handle = await SonicGlassLocalLibrary.getDirectoryHandle(indexedDB);
     const fileHandles = await SonicGlassLocalLibrary.getFileHandles(indexedDB);
     const entries = [];
     let needsPermission = false;
+    let hasAccessibleSource = false;
     if (handle) {
       const permission = await SonicGlassLocalLibrary.getPermission(handle, requestPermission);
       needsPermission ||= permission !== 'granted';
-      if (permission === 'granted') entries.push(...(await SonicGlassLocalLibrary.collectAudioFiles(handle)).map(entry => ({ ...entry, groupName:handle.name || 'Local Folder' })));
+      if (permission === 'granted') {
+        hasAccessibleSource = true;
+        entries.push(...(await SonicGlassLocalLibrary.collectAudioFiles(handle)).map(entry => ({ ...entry, groupName:handle.name || 'Local Folder' })));
+      }
     }
     const selectedFiles = await collectSelectedFileEntries(fileHandles, requestPermission);
     entries.push(...selectedFiles.entries);
+    hasAccessibleSource ||= selectedFiles.accessible > 0;
     needsPermission ||= selectedFiles.needsPermission;
     syncRestoreAccessButtons(needsPermission);
-    if (!entries.length) return false;
+    if (!hasAccessibleSource) return false;
     const changes = await persistLibrarySnapshot(entries);
-    await loadLocalEntries(entries, 'Local Music');
+    await loadLocalEntries(entries, 'Local Music', false, { silent:Boolean(options.notifySync) });
     const changedCount = changes.added.length + changes.updated.length + changes.removed.length;
-    if (previousLibrarySnapshotExists(changes) && changedCount) {
+    if (options.notifySync && previousLibrarySnapshotExists(changes) && changedCount) {
       showToast(`Library synced · ${changes.added.length} added · ${changes.updated.length} updated · ${changes.removed.length} removed`, 'sync');
+    } else if (options.notifySync) {
+      showToast('Local library is up to date', 'check_circle');
     }
     return true;
   } catch (error) {
     console.error('Library restore failed:', error);
     return false;
+  }
+}
+
+async function syncLocalLibrary() {
+  const button = document.getElementById('sync-local-btn');
+  if (button?.disabled) return;
+  if (button) { button.disabled = true; button.classList.add('syncing'); }
+  try {
+    const restored = await restoreStoredLibrary(true, { notifySync:true });
+    if (!restored) showToast('No accessible local files to sync', 'info');
+  } finally {
+    if (button) { button.disabled = false; button.classList.remove('syncing'); }
   }
 }
 
@@ -3923,16 +3945,18 @@ function previousLibrarySnapshotExists(changes) {
 async function collectSelectedFileEntries(handles, requestPermission = false) {
   const entries = [];
   let needsPermission = false;
+  let accessible = 0;
   for (const handle of handles || []) {
     const permission = await SonicGlassLocalLibrary.getPermission(handle, requestPermission);
     needsPermission ||= permission !== 'granted';
     if (permission !== 'granted') continue;
+    accessible++;
     try {
       const file = await handle.getFile();
       if (SonicGlassLocalLibrary.isAudioFileName(file.name)) entries.push(individualFileEntry(file, handle));
     } catch (_) {}
   }
-  return { entries, needsPermission };
+  return { entries, needsPermission, accessible };
 }
 
 function syncRestoreAccessButtons(visible) {

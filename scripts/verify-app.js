@@ -48,6 +48,7 @@ if (!main.includes("ipcMain.handle('file:show-in-folder'")) failures.push('Finde
 if (!main.includes("preload: path.join(__dirname, 'empty-preload.js')")) failures.push('OAuth popups must use the empty preload');
 
 const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+if (!indexHtml.includes('id="sync-local-btn"') || !indexHtml.includes('async function syncLocalLibrary()')) failures.push('Local library rescan control is missing');
 for (const directive of ["default-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"]) {
   if (!indexHtml.includes(directive)) failures.push(`Main CSP is missing: ${directive}`);
 }
