@@ -17,6 +17,7 @@ const required = [
   'smart-playlist.js', 'playback-stats.js',
   'harmonic-mix.js',
   'preload-coordinator.js',
+  'playback-error-policy.js',
   'audio-analyzer-worker.js', 'local-library-store.js', 'settings-manager.js',
   'library-state.js', 'track-metadata.js', 'oauth-token-manager.js', 'network-utils.js', 'request-gate.js'
 ];

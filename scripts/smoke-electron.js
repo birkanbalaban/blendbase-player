@@ -242,7 +242,22 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 300));
   const transitioned = await win.webContents.executeJavaScript(`(() => { const audio = activeAudio === 'A' ? audioA : audioB; return { loadedTrackId:S.loadedTrackId, activeSourceIsBlob:audio.src.startsWith('blob:'), currentTime:audio.currentTime, duration:audio.duration, paused:audio.paused, playing:S.playing }; })()`);
   if (!['loading','ready'].includes(preloaded.status) || preloaded.trackId !== 'smoke-2' || transitioned.loadedTrackId !== 'smoke-2') throw new Error(`Preload playback smoke failed: ${JSON.stringify({ preloaded, transitioned })}`);
-  console.log(JSON.stringify({ opened, compactEq, settingsLayout, playableAiff, created, mixed, sidebarDeleted, contextRemoved, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, screenshotPath }));
+  await win.webContents.executeJavaScript(`(() => {
+    const recovery = { ...S.tracks.find(track => track.id === 'smoke-2'), id:'recovery', title:'Recovery' };
+    S.tracks = [{ id:'broken', title:'Broken', artist:'Test', album:'Test', src:'local', fileUrl:'blob:missing', dur:'0:01' }, recovery];
+    S.localTracks = [...S.tracks];
+    S.queue = SonicGlassQueue.create(['broken','recovery'], 'broken');
+    S.loadedTrackId = 'broken';
+    S.trackIdx = 0;
+    S.failedTrackIds.clear();
+    const audio = activeAudio === 'A' ? audioA : audioB;
+    audio.loadedTrackId = 'broken';
+    handlePlaybackFailure('broken', 'smoke');
+  })()`);
+  await new Promise(resolve => setTimeout(resolve, 300));
+  const recovered = await win.webContents.executeJavaScript(`({ loadedTrackId:S.loadedTrackId, failed:S.failedTrackIds.has('broken'), marked:S.tracks[0].playbackStatus === 'error', unavailableRow:Boolean(document.querySelector('[data-track-id="broken"].unavailable-track')) })`);
+  if (recovered.loadedTrackId !== 'recovery' || !recovered.failed || !recovered.marked || !recovered.unavailableRow) throw new Error(`Playback recovery smoke failed: ${JSON.stringify(recovered)}`);
+  console.log(JSON.stringify({ opened, compactEq, settingsLayout, playableAiff, created, mixed, sidebarDeleted, contextRemoved, analyzed, selectedLocal, preloaded, transitioned: transitioned.loadedTrackId, recovered, screenshotPath }));
   win.destroy();
   fs.rmSync(smokeProfile, { recursive: true, force: true });
 }
