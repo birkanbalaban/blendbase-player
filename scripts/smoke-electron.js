@@ -58,11 +58,12 @@ async function run() {
       preview: document.getElementById('smart-preview').textContent,
       addFilesButtons: [document.getElementById('add-files-btn'), document.getElementById('browse-files-btn')].filter(Boolean).length,
       syncControl: Boolean(document.getElementById('sync-local-btn')),
+      playlistImportControl: Boolean(document.getElementById('playlist-file-input')),
       aiffSupported: SonicGlassLocalLibrary.isAudioFileName('smoke.aiff'),
       errors: []
     };
   })()`);
-  if (!opened.modalVisible || !opened.editorVisible || opened.ruleCount !== 1 || !/matching track/.test(opened.preview) || opened.addFilesButtons !== 2 || !opened.syncControl || !opened.aiffSupported) throw new Error(`App controls smoke failed: ${JSON.stringify(opened)}`);
+  if (!opened.modalVisible || !opened.editorVisible || opened.ruleCount !== 1 || !/matching track/.test(opened.preview) || opened.addFilesButtons !== 2 || !opened.syncControl || !opened.playlistImportControl || !opened.aiffSupported) throw new Error(`App controls smoke failed: ${JSON.stringify(opened)}`);
   const compactEq = await win.webContents.executeJavaScript(`(() => {
     openPanelTab('eq');
     const container = document.getElementById('eq-sliders-container').getBoundingClientRect();
@@ -137,6 +138,7 @@ async function run() {
     ];
     S.myPlaylists = [{id:'seed-playlist',name:'Night Set',description:'',art:'',type:'manual',smartRules:null,trackIds:['mix-a','mix-b'],createdAt:1,updatedAt:1}];
     renderMyPlaylists();
+    const exportControl = Boolean(document.querySelector('.playlist-export-btn'));
     openMixSuggestions(null, 'seed-playlist');
     const optionCount = document.querySelectorAll('#mix-suggestion-list > div').length;
     createSuggestedMix('harmonic');
@@ -148,6 +150,7 @@ async function run() {
       resolved:resolvePlaylistTrackIds(playlist).length,
       readOnly:SonicGlassPlaylists.addTrack(S.myPlaylists, playlist.id, 'mix-d').changed === false
     };
+    result.exportControl = exportControl;
     const originalConfirm = window.confirm;
     window.confirm = () => true;
     clearPlaylist(null, 'seed-playlist');
@@ -156,7 +159,7 @@ async function run() {
     result.linkedMixEmpty = resolvePlaylistTrackIds(playlist).length === 0;
     return result;
   })()`);
-  if (mixed.optionCount !== 3 || mixed.type !== 'smart' || mixed.strategy !== 'harmonic' || mixed.resolved < 3 || !mixed.readOnly || !mixed.cleared || !mixed.linkedMixEmpty) throw new Error(`Harmonic mix smoke failed: ${JSON.stringify(mixed)}`);
+  if (mixed.optionCount !== 3 || mixed.type !== 'smart' || mixed.strategy !== 'harmonic' || mixed.resolved < 3 || !mixed.readOnly || !mixed.exportControl || !mixed.cleared || !mixed.linkedMixEmpty) throw new Error(`Harmonic mix smoke failed: ${JSON.stringify(mixed)}`);
   const sidebarDeleted = await win.webContents.executeJavaScript(`(() => {
     S.myPlaylists.push({id:'sidebar-delete',name:'Delete From Sidebar',description:'',art:'',type:'manual',smartRules:null,trackIds:[],createdAt:2,updatedAt:2});
     renderPlaylistSidebar();

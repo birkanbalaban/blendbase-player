@@ -507,9 +507,10 @@
 
     <!-- PLAYLISTS -->
     <div id="view-playlists" class="hidden">
-      <div class="page-hero"><div><div class="hero-title">Playlists</div><div class="hero-sub">Your curated collections</div></div><div class="hero-actions"><button class="btn btn-secondary" onclick="createNewPlaylist('smart')"><span class="icon">auto_awesome</span>Smart Playlist</button><button class="btn btn-primary" onclick="createNewPlaylist('manual')"><span class="icon">add</span>New Playlist</button></div></div>
+      <div class="page-hero"><div><div class="hero-title">Playlists</div><div class="hero-sub">Your curated collections</div></div><div class="hero-actions"><button class="btn btn-secondary" onclick="importPlaylistFile()"><span class="icon">upload_file</span>Import M3U</button><button class="btn btn-secondary" onclick="createNewPlaylist('smart')"><span class="icon">auto_awesome</span>Smart Playlist</button><button class="btn btn-primary" onclick="createNewPlaylist('manual')"><span class="icon">add</span>New Playlist</button></div></div>
       <div id="playlists-grid" class="album-grid"></div>
       <div class="empty hidden" id="playlists-empty"><span class="icon">queue_music</span><div class="empty-title">No playlists yet</div><div class="empty-sub">Create a playlist or connect Spotify to sync your playlists.</div></div>
+      <input class="hidden" id="playlist-file-input" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,audio/mpegurl">
     </div>
 
     <!-- LOCAL -->
@@ -884,6 +885,7 @@
 <iframe id="sc-widget" allow="autoplay" style="display:none;" src="about:blank"></iframe>
 
 <script src="playlist-manager.js"></script>
+<script src="playlist-file.js"></script>
 <script src="smart-playlist.js"></script>
 <script src="harmonic-mix.js"></script>
 <script src="playback-stats.js"></script>
@@ -1068,6 +1070,51 @@ function addTracksToPlaylist(playlistId, trackIds) {
   }
   showToast(result.added ? `${result.added} track${result.added === 1 ? '' : 's'} added to ${playlist.name}` : `Already in ${playlist.name}`, result.added ? 'playlist_add_check' : 'info');
   return result.added;
+}
+
+function importPlaylistFile() {
+  const input = document.getElementById('playlist-file-input');
+  input.value = '';
+  input.click();
+}
+
+document.getElementById('playlist-file-input').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const entries = SonicGlassPlaylistFile.parse(await file.text());
+    if (!entries.length) return showToast('This playlist has no file entries', 'info');
+    const playlistPath = window.fileSystem?.getPathForFile?.(file) || file.name;
+    const matched = SonicGlassPlaylistFile.match(entries, S.localTracks, playlistPath);
+    if (!matched.trackIds.length) return showToast(`No files matched the local library · ${matched.missing.length} missing`, 'warning');
+    const name = file.name.replace(/\.m3u8?$/i, '').trim() || 'Imported Playlist';
+    const created = SonicGlassPlaylists.create(S.myPlaylists, name);
+    const added = SonicGlassPlaylists.addTracks(created.playlists, created.playlist.id, matched.trackIds);
+    S.myPlaylists = added.playlists;
+    persistPlaylists();
+    renderPlaylists();
+    showToast(`Imported ${matched.trackIds.length} tracks${matched.missing.length ? ` · ${matched.missing.length} missing` : ''}`, matched.missing.length ? 'warning' : 'playlist_add_check');
+  } catch (error) {
+    console.error('Playlist import failed:', error);
+    showToast('Could not import playlist', 'error');
+  }
+});
+
+function exportPlaylistFile(event, playlistId) {
+  event?.stopPropagation();
+  const playlist = S.myPlaylists.find(item => item.id === playlistId);
+  if (!playlist) return;
+  const resolved = resolvePlaylistTrackIds(playlist).map(id => S.tracks.find(track => track.id === id)).filter(Boolean);
+  const localTracks = resolved.filter(track => track.src === 'local' && track.filePath);
+  if (!localTracks.length) return showToast('No local file paths available to export', 'info');
+  const blobUrl = URL.createObjectURL(new Blob([SonicGlassPlaylistFile.serialize(localTracks)], { type:'audio/x-mpegurl;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = `${playlist.name.replace(/[\\/:*?"<>|]/g, '_') || 'playlist'}.m3u8`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  const skipped = resolved.length - localTracks.length;
+  showToast(`Exported ${localTracks.length} tracks${skipped ? ` · ${skipped} non-local skipped` : ''}`, skipped ? 'warning' : 'download_done');
 }
 
 function makePlaylistDropTarget(element, playlistId) {
@@ -1549,7 +1596,7 @@ function renderMyPlaylists() {
     const badge = pl.type === 'smart' ? `<span class="source-chip" style="background:rgba(150,204,255,0.2);color:var(--secondary);">${isMix ? 'MIX' : 'SMART'}</span>` : '';
     const mixButton = pl.type === 'manual' ? '<button class="track-action-btn playlist-mix-btn" title="Create mix suggestions"><span class="icon">conversion_path</span></button>' : '';
     const clearButton = pl.type === 'manual' && pl.trackIds.length ? '<button class="track-action-btn playlist-clear-btn" title="Clear playlist"><span class="icon">playlist_remove</span></button>' : '';
-    div.innerHTML = `<div class="playlist-card-art" style="width:100%;aspect-ratio:1;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;border-radius:8px;margin-bottom:12px;position:relative;overflow:hidden;"><div style="position:absolute;left:8px;top:8px;z-index:1;">${badge}</div><div style="position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:1;">${mixButton}${clearButton}<button class="track-action-btn playlist-edit-btn" title="Edit playlist"><span class="icon">edit</span></button><button class="track-action-btn playlist-delete-btn" title="Delete playlist"><span class="icon">delete</span></button></div></div><div class="album-title">${escapeHtml(pl.name)}</div><div class="album-artist">${resolvedTrackIds.length} tracks${pl.description ? ' · ' + escapeHtml(pl.description) : ''}</div>`;
+    div.innerHTML = `<div class="playlist-card-art" style="width:100%;aspect-ratio:1;background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;border-radius:8px;margin-bottom:12px;position:relative;overflow:hidden;"><div style="position:absolute;left:8px;top:8px;z-index:1;">${badge}</div><div style="position:absolute;right:8px;top:8px;display:flex;gap:4px;z-index:1;">${mixButton}${clearButton}<button class="track-action-btn playlist-export-btn" title="Export M3U8"><span class="icon">download</span></button><button class="track-action-btn playlist-edit-btn" title="Edit playlist"><span class="icon">edit</span></button><button class="track-action-btn playlist-delete-btn" title="Delete playlist"><span class="icon">delete</span></button></div></div><div class="album-title">${escapeHtml(pl.name)}</div><div class="album-artist">${resolvedTrackIds.length} tracks${pl.description ? ' · ' + escapeHtml(pl.description) : ''}</div>`;
     const artContainer = div.querySelector('.playlist-card-art');
     const addFallbackArt = () => artContainer.insertAdjacentHTML('afterbegin', '<span class="icon" style="font-size:48px;color:var(--on-surface-muted);">queue_music</span>');
     if (art) {
@@ -1564,6 +1611,7 @@ function renderMyPlaylists() {
     }
     div.querySelector('.playlist-edit-btn').addEventListener('click', event => editPlaylist(event, pl.id));
     div.querySelector('.playlist-delete-btn').addEventListener('click', event => deletePlaylist(event, pl.id));
+    div.querySelector('.playlist-export-btn').addEventListener('click', event => exportPlaylistFile(event, pl.id));
     div.querySelector('.playlist-mix-btn')?.addEventListener('click', event => openMixSuggestions(event, pl.id));
     div.querySelector('.playlist-clear-btn')?.addEventListener('click', event => clearPlaylist(event, pl.id));
     if (pl.type !== 'smart') makePlaylistDropTarget(div, pl.id);
