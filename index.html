@@ -2941,6 +2941,16 @@ async function toggleMiniPlayer() {
   const resized = await window.windowControls?.setMiniMode(S.miniMode);
   if (resized === false) showToast('Mini player resize is unavailable', 'error');
 }
+document.body.addEventListener('mouseenter', () => {
+  if (S.miniMode && window.windowControls?.setOpacity) {
+    window.windowControls.setOpacity(1.0);
+  }
+});
+document.body.addEventListener('mouseleave', () => {
+  if (S.miniMode && window.windowControls?.setOpacity) {
+    window.windowControls.setOpacity(0.8);
+  }
+});
 document.querySelectorAll('.ptab').forEach(b => b.addEventListener('click', () => openPanelTab(b.dataset.pt)));
 
 // ================================================================

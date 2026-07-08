@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, shell, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -41,16 +41,35 @@ function registerSecureStore() {
       win.setAlwaysOnTop(true, 'floating');
       win.setResizable(false);
       win.setMinimumSize(520, 140);
-      win.setSize(560, 150, true);
+      
+      const winWidth = 560;
+      const winHeight = 150;
+      
+      try {
+        const primaryDisplay = screen.getPrimaryDisplay();
+        const { x, y, width, height } = primaryDisplay.workArea;
+        const targetX = Math.round(x + (width - winWidth) / 2);
+        const targetY = Math.round(y + height - winHeight - 20);
+        win.setBounds({ x: targetX, y: targetY, width: winWidth, height: winHeight }, true);
+      } catch (err) {
+        win.setSize(winWidth, winHeight, true);
+      }
+      
+      win.setOpacity(0.8);
     } else {
       win.setAlwaysOnTop(false);
       win.setResizable(true);
       win.setMinimumSize(900, 600);
+      win.setOpacity(1.0);
       const bounds = normalBounds.get(win.id);
       if (bounds) win.setBounds(bounds, true);
       else win.setSize(1280, 800, true);
     }
     return true;
+  });
+  ipcMain.on('window:set-opacity', (event, opacity) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) win.setOpacity(Math.max(0.1, Math.min(1.0, Number(opacity))));
   });
 }
 

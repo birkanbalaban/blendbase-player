@@ -7,7 +7,8 @@ contextBridge.exposeInMainWorld('secureStore', {
 });
 
 contextBridge.exposeInMainWorld('windowControls', {
-  setMiniMode: enabled => ipcRenderer.invoke('window:set-mini', Boolean(enabled))
+  setMiniMode: enabled => ipcRenderer.invoke('window:set-mini', Boolean(enabled)),
+  setOpacity: opacity => ipcRenderer.send('window:set-opacity', Number(opacity))
 });
 
 contextBridge.exposeInMainWorld('fileSystem', {
