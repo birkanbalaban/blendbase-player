@@ -1302,21 +1302,21 @@ function closePlaylistPicker() {
 }
 
 function createNewPlaylist(type = 'manual') {
-  const modal = document.getElementById('playlist-modal');
-  const input = document.getElementById('pl-name-input');
-  modal.classList.remove('hidden');
-  S.editingPlaylistId = null;
-  S.editingMixRules = null;
-  S.playlistModalType = type === 'smart' ? 'smart' : 'manual';
-  document.getElementById('playlist-modal-title').textContent = 'New Playlist';
-  document.getElementById('playlist-submit-btn').textContent = 'Create';
-  input.value = '';
-  document.getElementById('pl-description-input').value = '';
-  S.pendingPlaylistArt = '';
-  renderPlaylistCoverPreview();
-  setPlaylistModalType(S.playlistModalType);
-  loadSmartRulesEditor(SonicGlassSmartPlaylist.defaultRules());
-  setTimeout(() => input.focus(), 100);
+  let index = 1;
+  let name = `Playlist ${index}`;
+  while (S.myPlaylists.some(pl => pl.name === name)) {
+    index++;
+    name = `Playlist ${index}`;
+  }
+  
+  const result = SonicGlassPlaylists.create(S.myPlaylists, name);
+  S.myPlaylists = result.playlists;
+  
+  if (!persistPlaylists()) return;
+  if (S.view === 'playlists') renderPlaylists();
+  
+  openPlaylist(result.playlist.id);
+  showToast('Playlist created: ' + name, 'playlist_add_check');
 }
 
 function editPlaylist(event, playlistId) {
