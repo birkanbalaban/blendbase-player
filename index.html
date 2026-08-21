@@ -2664,11 +2664,10 @@ function initDragSliders() {
     document.addEventListener('mouseup', onMouseUp);
   });
   
-  // Progress Slider Drag
+  // Progress Slider Click
   const progEl = document.getElementById('prog-track');
-  let progDragging = false;
-  
-  const updateProgFromEvent = (e, isRelease = false) => {
+  progEl.addEventListener('click', e => {
+    cancelPreload();
     const r = progEl.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     S.progress = pct;
@@ -2678,41 +2677,19 @@ function initDragSliders() {
     const total = t ? t.secs || 225 : 225;
     document.getElementById('cur-time').textContent = fmtTime(Math.floor(pct * total));
     
-    if (isRelease) {
-      cancelPreload();
-      if (t && (t.src === 'local' || t.src === 'demo' || t.src === 'sc')) {
-        const curAudio = activeAudio === 'A' ? audioA : audioB;
-        if (curAudio && curAudio.duration) {
-          curAudio.currentTime = pct * curAudio.duration;
-        }
-      }
-      if (t && t.src === 'spotify' && S.spotify.token) {
-        const posMs = Math.floor(pct * total * 1000);
-        fetch(`https://api.spotify.com/v1/me/player/seek?position_ms=${posMs}`, {
-          method: 'PUT',
-          headers: { Authorization: 'Bearer ' + S.spotify.token }
-        });
+    if (t && (t.src === 'local' || t.src === 'demo' || t.src === 'sc')) {
+      const curAudio = activeAudio === 'A' ? audioA : audioB;
+      if (curAudio && curAudio.duration) {
+        curAudio.currentTime = pct * curAudio.duration;
       }
     }
-  };
-  
-  progEl.addEventListener('mousedown', e => {
-    progDragging = true;
-    updateProgFromEvent(e);
-    
-    const onMouseMove = (moveEvent) => {
-      if (progDragging) updateProgFromEvent(moveEvent);
-    };
-    
-    const onMouseUp = (upEvent) => {
-      progDragging = false;
-      updateProgFromEvent(upEvent, true);
-      document.removeEventListener('mousemove', onMouseMove);
-      document.removeEventListener('mouseup', onMouseUp);
-    };
-    
-    document.addEventListener('mousemove', onMouseMove);
-    document.addEventListener('mouseup', onMouseUp);
+    if (t && t.src === 'spotify' && S.spotify.token) {
+      const posMs = Math.floor(pct * total * 1000);
+      fetch(`https://api.spotify.com/v1/me/player/seek?position_ms=${posMs}`, {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer ' + S.spotify.token }
+      });
+    }
   });
   
   // Volume Scroll Wheel
