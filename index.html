@@ -2711,8 +2711,8 @@ function initDragSliders() {
   if (volWrap) {
     volWrap.addEventListener('wheel', e => {
       e.preventDefault();
-      const step = 0.02; // 2% per scroll notch
-      const change = Math.sign(e.deltaY) * -step;
+      // Use deltaY directly for smooth macOS trackpad inertia and precise scaling
+      const change = -e.deltaY * 0.0002;
       setVolume(S.volume + change);
     }, { passive: false });
   }
