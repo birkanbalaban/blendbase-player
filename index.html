@@ -2229,7 +2229,7 @@ function handlePlaybackFailure(trackId, reason = 'playback') {
   return true;
 }
 
-async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode = 'direct') {
+async function loadTrack(idx, contextTrackIds, autoplay = true, transitionMode = 'manual') {
   if (!Number.isInteger(idx) || !S.tracks[idx]) return;
   const nextTrackId = S.tracks[idx].id;
   if (S.playbackSession?.trackId && S.playbackSession.trackId !== nextTrackId) finishPlaybackSession(autoplay && transitionMode !== 'auto');
