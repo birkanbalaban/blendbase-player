@@ -2579,16 +2579,32 @@ function prevTrack() {
   S.progress = 0;
   loadTrack(S.trackIdx, undefined, true, 'manual');
 }
+function setVolume(val, updateMuteState = true) {
+  S.volume = Math.max(0, Math.min(1, val));
+  if (updateMuteState) S.muted = false;
+  
+  const volIcon = document.getElementById('vol-icon');
+  if (volIcon) {
+    if (S.muted || S.volume < 0.01) volIcon.textContent = 'volume_off';
+    else if (S.volume < 0.5) volIcon.textContent = 'volume_down';
+    else volIcon.textContent = 'volume_up';
+  }
+  
+  const volFill = document.getElementById('vol-fill');
+  if (volFill) volFill.style.width = (S.muted ? 0 : S.volume * 100) + '%';
+  
+  const volTrack = document.getElementById('vol-track');
+  if (volTrack) volTrack.setAttribute('aria-valuenow', String(Math.round((S.muted ? 0 : S.volume) * 100)));
+  
+  if (masterGainNode) masterGainNode.gain.value = S.muted ? 0 : S.volume;
+  if (S.spotify.player) S.spotify.player.setVolume(S.muted ? 0 : S.volume);
+  
+  scheduleSessionSave();
+}
+
 function toggleMute(btn) { 
   S.muted = !S.muted; 
-  document.getElementById('vol-icon').textContent = S.muted ? 'volume_off' : 'volume_up'; 
-  document.getElementById('vol-fill').style.width = S.muted ? '0%' : S.volume*100+'%'; 
-  if (masterGainNode) {
-    masterGainNode.gain.value = S.muted ? 0 : S.volume;
-  }
-  if (S.spotify.player) {
-    S.spotify.player.setVolume(S.muted ? 0 : S.volume);
-  }
+  setVolume(S.volume, false);
 }
 
 function cycleRepeat(btn) {
@@ -2610,42 +2626,100 @@ function toggleShuffle(button) {
   scheduleNextPreload();
 }
 
-// Progress click
-document.getElementById('prog-track').addEventListener('click', e => {
-  cancelPreload();
-  const r = e.currentTarget.getBoundingClientRect();
-  S.progress = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-  setProg(S.progress);
-  const t = S.tracks[S.trackIdx]; const total = t ? t.secs||225 : 225;
-  document.getElementById('cur-time').textContent = fmtTime(Math.floor(S.progress * total));
+function initDragSliders() {
+  // Volume Slider Drag
+  const volEl = document.getElementById('vol-track');
+  let volDragging = false;
   
-  if (t && (t.src === 'local' || t.src === 'demo' || t.src === 'sc')) {
-    const curAudio = activeAudio === 'A' ? audioA : audioB;
-    if (curAudio && curAudio.duration) {
-      curAudio.currentTime = S.progress * curAudio.duration;
+  const updateVolFromEvent = (e) => {
+    const r = volEl.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    setVolume(pct);
+  };
+  
+  volEl.addEventListener('mousedown', e => {
+    volDragging = true;
+    updateVolFromEvent(e);
+    
+    const onMouseMove = (moveEvent) => {
+      if (volDragging) updateVolFromEvent(moveEvent);
+    };
+    
+    const onMouseUp = () => {
+      volDragging = false;
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    };
+    
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  });
+  
+  // Progress Slider Drag
+  const progEl = document.getElementById('prog-track');
+  let progDragging = false;
+  
+  const updateProgFromEvent = (e, isRelease = false) => {
+    const r = progEl.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    S.progress = pct;
+    setProg(pct);
+    
+    const t = S.tracks[S.trackIdx];
+    const total = t ? t.secs || 225 : 225;
+    document.getElementById('cur-time').textContent = fmtTime(Math.floor(pct * total));
+    
+    if (isRelease) {
+      cancelPreload();
+      if (t && (t.src === 'local' || t.src === 'demo' || t.src === 'sc')) {
+        const curAudio = activeAudio === 'A' ? audioA : audioB;
+        if (curAudio && curAudio.duration) {
+          curAudio.currentTime = pct * curAudio.duration;
+        }
+      }
+      if (t && t.src === 'spotify' && S.spotify.token) {
+        const posMs = Math.floor(pct * total * 1000);
+        fetch(`https://api.spotify.com/v1/me/player/seek?position_ms=${posMs}`, {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + S.spotify.token }
+        });
+      }
     }
-  }
-  if (t && t.src === 'spotify' && S.spotify.token) {
-    const posMs = Math.floor(S.progress * total * 1000);
-    fetch(`https://api.spotify.com/v1/me/player/seek?position_ms=${posMs}`, {
-      method: 'PUT',
-      headers: { Authorization: 'Bearer ' + S.spotify.token }
-    });
-  }
-});
-
-// Volume click
-document.getElementById('vol-track').addEventListener('click', e => {
-  const r = e.currentTarget.getBoundingClientRect();
-  S.volume = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-  e.currentTarget.setAttribute('aria-valuenow', String(Math.round(S.volume * 100)));
-  document.getElementById('vol-fill').style.width = S.volume*100+'%';
-  document.getElementById('vol-icon').textContent = S.volume < 0.01 ? 'volume_off' : S.volume < 0.5 ? 'volume_down' : 'volume_up';
-  S.muted = false;
+  };
   
-  if (masterGainNode) masterGainNode.gain.value = S.volume;
-  if (S.spotify.player) S.spotify.player.setVolume(S.volume);
-});
+  progEl.addEventListener('mousedown', e => {
+    progDragging = true;
+    updateProgFromEvent(e);
+    
+    const onMouseMove = (moveEvent) => {
+      if (progDragging) updateProgFromEvent(moveEvent);
+    };
+    
+    const onMouseUp = (upEvent) => {
+      progDragging = false;
+      updateProgFromEvent(upEvent, true);
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    };
+    
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  });
+  
+  // Volume Scroll Wheel
+  const volWrap = document.querySelector('.vol-wrap');
+  if (volWrap) {
+    volWrap.addEventListener('wheel', e => {
+      e.preventDefault();
+      const step = 0.02; // 2% per scroll notch
+      const change = Math.sign(e.deltaY) * -step;
+      setVolume(S.volume + change);
+    }, { passive: false });
+  }
+}
+
+// Initialize drag handlers
+initDragSliders();
 
 // Init progress
 startProgress();
@@ -4630,11 +4704,7 @@ function initializeAccessibility() {
   };
   setupSlider(document.getElementById('prog-track'), 'Playback position', () => S.progress, direction => seekBy(direction * 5));
   setupSlider(document.getElementById('vol-track'), 'Volume', () => S.volume, direction => {
-    S.volume = Math.max(0, Math.min(1, S.volume + direction * 0.05));
-    document.getElementById('vol-fill').style.width = S.volume * 100 + '%';
-    if (masterGainNode) masterGainNode.gain.value = S.volume;
-    if (S.spotify.player) S.spotify.player.setVolume(S.volume);
-    scheduleSessionSave();
+    setVolume(S.volume + direction * 0.05);
   });
 }
 
