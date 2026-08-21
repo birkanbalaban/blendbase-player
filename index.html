@@ -335,8 +335,11 @@
   .prog-track:hover .prog-thumb{opacity:1;}
   .player-right{display:flex;align-items:center;gap:5px;width:270px;justify-content:flex-end;}
   .vol-wrap{display:flex;align-items:center;gap:6px;width:100px;}
-  .vol-track{flex:1;height:4px;background:rgba(255,255,255,0.09);border-radius:99px;cursor:pointer;position:relative;}
+  .vol-track{flex:1;height:4px;background:rgba(255,255,255,0.09);border-radius:99px;cursor:pointer;position:relative;overflow:visible;transition:height 0.15s ease;}
+  .vol-wrap:hover .vol-track{height:6px;}
   .vol-fill{position:absolute;left:0;top:0;height:100%;background:rgba(225,226,231,0.38);border-radius:99px;pointer-events:none;}
+  .vol-thumb{position:absolute;top:50%;transform:translate(-50%,-50%);width:10px;height:10px;background:white;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,0.4);opacity:0;pointer-events:none;transition:opacity 0.15s ease;}
+  .vol-wrap:hover .vol-thumb{opacity:1;}
 
   /* IMMERSIVE PLAYER MODES */
   #fullscreen-now-playing{position:fixed;inset:0;z-index:80;background:#090b0d;display:grid;grid-template-columns:minmax(300px,46vw) minmax(320px,1fr);align-items:center;gap:7vw;padding:7vh 8vw;}
@@ -814,7 +817,10 @@
     <button class="ctrl-btn" title="Queue" onclick="openPanelTab('queue')"><span class="icon">queue_music</span></button>
     <div class="vol-wrap">
       <button class="ctrl-btn" style="width:26px;height:26px;" onclick="toggleMute(this)"><span class="icon icon-sm" id="vol-icon">volume_up</span></button>
-      <div class="vol-track" id="vol-track"><div class="vol-fill" id="vol-fill" style="width:75%"></div></div>
+      <div class="vol-track" id="vol-track">
+        <div class="vol-fill" id="vol-fill" style="width:75%"></div>
+        <div class="vol-thumb" id="vol-thumb" style="left:75%"></div>
+      </div>
         <button class="ctrl-btn" title="Expand" onclick="toggleFullScreen()"><span class="icon">open_in_full</span></button>
   </div>
 
@@ -2592,6 +2598,9 @@ function setVolume(val, updateMuteState = true) {
   
   const volFill = document.getElementById('vol-fill');
   if (volFill) volFill.style.width = (S.muted ? 0 : S.volume * 100) + '%';
+  
+  const volThumb = document.getElementById('vol-thumb');
+  if (volThumb) volThumb.style.left = (S.muted ? 0 : S.volume * 100) + '%';
   
   const volTrack = document.getElementById('vol-track');
   if (volTrack) volTrack.setAttribute('aria-valuenow', String(Math.round((S.muted ? 0 : S.volume) * 100)));
