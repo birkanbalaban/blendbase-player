@@ -1,50 +1,72 @@
 # SonicGlass
 
-SonicGlass; yerel dosyalar, Spotify ve SoundCloud icin Electron tabanli masaustu muzik oynaticisidir.
+SonicGlass is a local-first desktop music player for macOS, built with Electron and the Web Audio API. It combines library management, playback controls, audio analysis, smart playlists, and a Clementine/Strawberry-inspired mood bar in one focused interface.
 
-## Ozellikler
+> **Project status:** active beta. Local playback and library features are the current focus. Spotify and SoundCloud integrations remain experimental and are not part of the supported core workflow yet.
 
-- Kalici yerel kutuphane, favoriler, gecmis ve oynatma oturumu
-- Playlist olusturma, duzenleme, silme ve surukleyerek siralama
-- Bagimsiz oynatma kuyrugu, shuffle, repeat ve crossfade
-- Web Worker tabanli BPM, musical key, guven ve loudness analizi
-- Olculen gain ile ses normalizasyonu ve 10-band EQ
-- Yerel metadata/kapak okuma, override ve MP3 ID3 geri yazma
-- Fullscreen Now Playing, always-on-top mini player ve sistem medya tuslari
-- Spotify PKCE ve SoundCloud OAuth 2.1 token yenileme
-- Isletim sistemi anahtarligiyla sifreli token kasasi
+![SonicGlass library](docs/screenshots/library.png)
 
-## Gelistirme
+## Highlights
+
+- Local library import for MP3, FLAC, WAV, AIFF/AIF, OGG, AAC, M4A, and Opus
+- Persistent folder access, manual rescan, file-change tracking, and Library Health diagnostics
+- BPM, musical key, loudness, normalization gain, and 1,000-point mood-bar analysis
+- Manual and rule-based smart playlists, harmonic mixes, drag-and-drop, and multi-select
+- M3U/M3U8 playlist import and export
+- Independent automatic and manual-skip crossfade controls
+- Dual-channel preload for smoother local track transitions
+- Playback recovery for missing, damaged, or unsupported local files
+- 10-band equalizer, queue management, favorites, history, lyrics, and metadata editing
+- Portable data backup and encrypted credential storage through the operating-system keychain
+
+## Library Health
+
+SonicGlass keeps track of missing files, playback failures, incomplete analysis, and missing artwork. Rescan and targeted analysis actions are available directly from the diagnostics view.
+
+![SonicGlass Library Health](docs/screenshots/library-health.png)
+
+## Getting Started
+
+Requirements:
+
+- Node.js 22.12 or newer
+- npm
+- macOS for the packaged desktop build
 
 ```bash
+git clone https://github.com/birkanbalaban/SonicGlass.git
+cd SonicGlass
 npm install
 npm start
 ```
 
-## Ayarlar
-
-Ayarlar menüsündeki önemli seçenekler:
-
-- **Auto Crossfade**: Parçalar arası otomatik geçişi açar/kapatır.
-- **Crossfade Duration**: Geçiş süresini 1–15 saniye arasında ayarlar.
-- **Remember Last View**: Son açılan sayfayı hatırlar.
-- **Restore Last Track**: Son çalınan parçayı ve ilerlemeyi geri yükler.
-- **Auto Play on Launch**: Son oturum çalıyorsa açılışta otomatik devam eder.
-
-## Dogrulama
+## Development
 
 ```bash
-npm test
-npm run check
+npm test        # Unit tests
+npm run check   # Tests, dependency audit, and app verification
+npm run smoke   # Electron integration smoke test
 ```
 
-`check`; birim testlerini, uretim bagimlilik audit'ini, HTML/worker girislerini ve Electron guvenlik ayarlarini denetler.
-
-## Paketleme
+## Packaging
 
 ```bash
-npm run pack   # release/mac-arm64/SonicGlass.app
-npm run dist   # DMG ve ZIP
+npm run pack    # Unpacked macOS application
+npm run dist    # DMG and ZIP artifacts
 ```
 
-Yerel unsigned paket uretilebilir. Genel dagitim icin gecerli bir Apple Developer ID Application sertifikasi ve notarization kimlik bilgileri gerekir.
+Local unsigned builds are supported. Public macOS distribution requires an Apple Developer ID Application certificate and notarization credentials.
+
+## Architecture
+
+The UI and playback orchestration live in Electron. Audio analysis runs in a Web Worker, while playlist rules, queue behavior, preload policy, playback recovery, persistence, and library diagnostics are separated into small testable modules.
+
+SonicGlass currently uses two `HTMLAudioElement` channels for crossfade and preload transitions. This reduces audible gaps but does not claim sample-accurate gapless playback.
+
+## Privacy
+
+Local music files and analysis data remain on the device. OAuth tokens, when integrations are used, are stored through Electron's secure storage backed by the operating-system keychain.
+
+## License
+
+[ISC](LICENSE)
