@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassHarmonicMix = api;
+  else root.BlendBaseHarmonicMix = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const STRATEGIES = Object.freeze(['harmonic', 'mood', 'energy']);
   const MAJOR = Object.freeze({ B:1, 'F#':2, Db:3, Ab:4, Eb:5, Bb:6, F:7, C:8, G:9, D:10, A:11, E:12 });

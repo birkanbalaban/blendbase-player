@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="BlendBase BB monogram">
+  <defs>
+    <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#24262c"/>
+      <stop offset="1" stop-color="#101116"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="220" fill="url(#surface)"/>
+  <rect x="76" y="76" width="872" height="872" rx="208" fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="12"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="58">
+    <path d="M484 270v484M484 286H382c-84 0-126 48-126 114s42 114 126 114h102m0 0H366c-88 0-132 50-132 120s44 120 132 120h118" stroke="#d8d3ca"/>
+    <path d="M540 270v484M540 286h102c84 0 126 48 126 114s-42 114-126 114H540m0 0h118c88 0 132 50 132 120s-44 120-132 120H540" stroke="#929895"/>
+  </g>
+</svg>

@@ -3,7 +3,7 @@
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
   }
-  root.SonicGlassSettings = api;
+  root.BlendBaseSettings = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const DEFAULTS = Object.freeze({
     crossfadeEnabled: true,

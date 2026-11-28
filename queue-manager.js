@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassQueue = api;
+  else root.BlendBaseQueue = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function create(trackIds = [], currentId = null) {
     const ids = [...new Set(trackIds.filter(Boolean))];

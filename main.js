@@ -9,6 +9,9 @@ const { isAllowedAuthPopup, isAllowedAuthNavigation } = require('./navigation-po
 
 let mainWindow = null;
 let authCallbackServer = null;
+const appIconPath = path.join(__dirname, 'assets', 'blendbase-icon.png');
+
+app.setName('BlendBase');
 
 function registerSecureStore() {
   const store = createSecureStore(path.join(app.getPath('userData'), 'secure-store.json'));
@@ -86,6 +89,7 @@ function createWindow () {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
+    icon: appIconPath,
     titleBarStyle: 'hiddenInset', // frameless but keeps traffic lights
     vibrancy: 'under-window', // macOS glass effect
     visualEffectState: 'active',
@@ -146,6 +150,7 @@ if (!hasSingleInstanceLock) {
   app.on('second-instance', focusMainWindow);
 
   app.whenReady().then(() => {
+    if (process.platform === 'darwin' && !app.isPackaged) app.dock.setIcon(appIconPath);
     registerSecureStore();
     authCallbackServer = startAuthCallbackServer();
     createWindow();

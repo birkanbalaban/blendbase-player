@@ -1,9 +1,9 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassLocalLibrary = api;
+  else root.BlendBaseLocalLibrary = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  const DB_NAME = 'sonicglass-library';
+  const DB_NAME = 'blendbase-library';
   const STORE_NAME = 'handles';
   const DIRECTORY_KEY = 'music-directory';
   const FILES_KEY = 'music-files';

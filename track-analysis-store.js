@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassTrackAnalysisStore = api;
+  else root.BlendBaseTrackAnalysisStore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const STORAGE_KEY = 'sg_track_analysis_v1';
   const VERSION = 2;

@@ -15,7 +15,7 @@ test('worker protocol returns analysis for transferred samples', () => {
   const sampleRate = 8000;
   const samples = new Float32Array(sampleRate * 3);
   for (let i = 0; i < samples.length; i++) samples[i] = 0.1 * Math.sin(2 * Math.PI * 440 * i / sampleRate);
-  const moodSamples = context.SonicGlassAudioAnalyzer.sampleMoodWindows(samples, 4, 512);
+  const moodSamples = context.BlendBaseAudioAnalyzer.sampleMoodWindows(samples, 4, 512);
   context.self.onmessage({ data: { jobId: 7, samples: samples.buffer, sampleRate, moodSamples: moodSamples.buffer, moodWindowSize: 512 } });
 
   assert.equal(messages[0].jobId, 7);

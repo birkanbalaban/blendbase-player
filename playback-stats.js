@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassPlaybackStats = api;
+  else root.BlendBasePlaybackStats = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const STORAGE_KEY = 'sg_playback_stats_v1';
 

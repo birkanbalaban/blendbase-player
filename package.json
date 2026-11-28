@@ -1,6 +1,6 @@
 {
-  "name": "sonicglass",
-  "version": "1.1.0",
+  "name": "blendbase-player",
+  "version": "1.2.0",
   "description": "Local-first desktop music player with mood-bar analysis, smart playlists, crossfade, and library health diagnostics",
   "main": "main.js",
   "scripts": {
@@ -8,6 +8,7 @@
     "test": "node --test test/*.test.js",
     "check": "npm test && npm audit --omit=dev && node scripts/verify-app.js",
     "smoke": "electron scripts/smoke-electron.js",
+    "icons": "electron scripts/build-icons.js",
     "pack": "electron-builder --dir",
     "dist": "electron-builder"
   },
@@ -15,9 +16,9 @@
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/birkanbalaban/SonicGlass.git"
+    "url": "git+https://github.com/birkanbalaban/blendbase-player.git"
   },
-  "homepage": "https://github.com/birkanbalaban/SonicGlass#readme",
+  "homepage": "https://github.com/birkanbalaban/blendbase-player#readme",
   "keywords": [
     "electron",
     "music-player",
@@ -30,8 +31,8 @@
     "node": ">=22.12.0"
   },
   "build": {
-    "appId": "com.sonicglass.player",
-    "productName": "SonicGlass",
+    "appId": "com.birkanbalaban.blendbase",
+    "productName": "BlendBase",
     "asar": true,
     "directories": {
       "output": "release"
@@ -41,6 +42,8 @@
       "callback.html",
       "main.js",
       "preload.js",
+      "assets/blendbase-icon.png",
+      "assets/blendbase-mark.svg",
       "*.js",
       "package.json",
       "node_modules/jsmediatags/dist/jsmediatags.min.js",
@@ -58,8 +61,8 @@
       "gatekeeperAssess": false
     },
     "dmg": {
-      "title": "SonicGlass ${version}",
-      "artifactName": "SonicGlass-${version}-${arch}.${ext}"
+      "title": "BlendBase ${version}",
+      "artifactName": "BlendBase-${version}-${arch}.${ext}"
     }
   },
   "devDependencies": {

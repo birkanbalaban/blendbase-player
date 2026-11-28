@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassPreload = api;
+  else root.BlendBasePreload = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function create() {
     return { generation: 0, status: 'idle', trackId: '', src: '' };

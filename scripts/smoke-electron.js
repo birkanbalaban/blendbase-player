@@ -4,8 +4,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const screenshotPath = process.env.SONICGLASS_SMOKE_SCREENSHOT || path.join(root, 'release', 'smart-playlist-smoke.png');
-const smokeProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'sonicglass-smoke-'));
+const screenshotPath = process.env.BLENDBASE_SMOKE_SCREENSHOT || path.join(root, 'release', 'smart-playlist-smoke.png');
+const docsScreenshotDir = path.join(root, 'docs', 'screenshots');
+const smokeProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'blendbase-smoke-'));
 app.setPath('userData', smokeProfile);
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
@@ -46,6 +47,20 @@ async function run() {
     }
   });
   await win.loadFile(path.join(root, 'index.html'));
+  if (process.env.BLENDBASE_CAPTURE_DOCS === '1') {
+    fs.mkdirSync(docsScreenshotDir, { recursive: true });
+    win.setContentSize(1280, 720);
+    await win.webContents.executeJavaScript(`(() => {
+      document.getElementById('bg-canvas').style.display = 'none';
+      navigateTo('library');
+    })()`);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    fs.writeFileSync(path.join(docsScreenshotDir, 'library.png'), (await win.webContents.capturePage()).toPNG());
+    await win.webContents.executeJavaScript(`navigateTo('health')`);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    fs.writeFileSync(path.join(docsScreenshotDir, 'library-health.png'), (await win.webContents.capturePage()).toPNG());
+    win.setContentSize(1280, 800);
+  }
   const opened = await win.webContents.executeJavaScript(`(() => {
     navigateTo('playlists');
     createNewPlaylist('smart');
@@ -59,11 +74,12 @@ async function run() {
       addFilesButtons: [document.getElementById('add-files-btn'), document.getElementById('browse-files-btn')].filter(Boolean).length,
       syncControl: Boolean(document.getElementById('sync-local-btn')),
       playlistImportControl: Boolean(document.getElementById('playlist-file-input')),
-      aiffSupported: SonicGlassLocalLibrary.isAudioFileName('smoke.aiff'),
+      brand: document.querySelector('.app-logo')?.textContent.trim(),
+      aiffSupported: BlendBaseLocalLibrary.isAudioFileName('smoke.aiff'),
       errors: []
     };
   })()`);
-  if (!opened.modalVisible || !opened.editorVisible || opened.ruleCount !== 1 || !/matching track/.test(opened.preview) || opened.addFilesButtons !== 2 || !opened.syncControl || !opened.playlistImportControl || !opened.aiffSupported) throw new Error(`App controls smoke failed: ${JSON.stringify(opened)}`);
+  if (!opened.modalVisible || !opened.editorVisible || opened.ruleCount !== 1 || !/matching track/.test(opened.preview) || opened.addFilesButtons !== 2 || !opened.syncControl || !opened.playlistImportControl || opened.brand !== 'BlendBase' || !opened.aiffSupported) throw new Error(`App controls smoke failed: ${JSON.stringify(opened)}`);
   const compactEq = await win.webContents.executeJavaScript(`(() => {
     openPanelTab('eq');
     const container = document.getElementById('eq-sliders-container').getBoundingClientRect();
@@ -124,7 +140,7 @@ async function run() {
       storedTrackCount: playlist.trackIds.length,
       resolvedTrackCount: resolvePlaylistTrackIds(playlist).length,
       renderedRows: document.querySelectorAll('#track-list tr').length,
-      preloadEligible: SonicGlassPreload.isEligible({ autoCrossfade:false, repeat:'none', shuffle:false, nextTrack:{src:'demo'}, src:'https://example.test/audio.mp3' })
+      preloadEligible: BlendBasePreload.isEligible({ autoCrossfade:false, repeat:'none', shuffle:false, nextTrack:{src:'demo'}, src:'https://example.test/audio.mp3' })
     };
   })()`);
   if (created.type !== 'smart' || created.storedTrackCount !== 0 || created.resolvedTrackCount !== 5 || created.renderedRows !== 5 || !created.preloadEligible) throw new Error(`Smart playlist smoke failed: ${JSON.stringify(created)}`);
@@ -148,7 +164,7 @@ async function run() {
       type:playlist?.type,
       strategy:playlist?.smartRules?.strategy,
       resolved:resolvePlaylistTrackIds(playlist).length,
-      readOnly:SonicGlassPlaylists.addTrack(S.myPlaylists, playlist.id, 'mix-d').changed === false
+      readOnly:BlendBasePlaylists.addTrack(S.myPlaylists, playlist.id, 'mix-d').changed === false
     };
     result.exportControl = exportControl;
     const originalConfirm = window.confirm;
@@ -246,7 +262,7 @@ async function run() {
     const recovery = { ...S.tracks.find(track => track.id === 'smoke-2'), id:'recovery', title:'Recovery' };
     S.tracks = [{ id:'broken', title:'Broken', artist:'Test', album:'Test', src:'local', fileUrl:'blob:missing', dur:'0:01' }, recovery];
     S.localTracks = [...S.tracks];
-    S.queue = SonicGlassQueue.create(['broken','recovery'], 'broken');
+    S.queue = BlendBaseQueue.create(['broken','recovery'], 'broken');
     S.loadedTrackId = 'broken';
     S.trackIdx = 0;
     S.failedTrackIds.clear();
@@ -260,7 +276,7 @@ async function run() {
   const health = await win.webContents.executeJavaScript(`(() => {
     S.missingLocalPaths = ['Smoke Library/gone.flac'];
     navigateTo('health');
-    const summary = SonicGlassLibraryHealth.summarize(libraryHealthIssues());
+    const summary = BlendBaseLibraryHealth.summarize(libraryHealthIssues());
     return { ...summary, statCount:document.querySelectorAll('#health-summary .health-stat').length, badge:Number(document.getElementById('health-badge').textContent), visible:!document.getElementById('view-health').classList.contains('hidden') };
   })()`);
   if (!health.visible || health.statCount !== 4 || health.missing !== 1 || health.playback !== 1 || health.badge !== health.total) throw new Error(`Library health smoke failed: ${JSON.stringify(health)}`);

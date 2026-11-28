@@ -1,4 +1,4 @@
-# Ayar Değerlendirme — SonicGlass
+# Ayar Değerlendirme — BlendBase
 
 ## Mevcut durum
 Uygulamada EQ, volume, vizüalizer, crossfade ve bazı bağlantı ayarları mevcut. Ancak kullanıcı deneyimini tamamlamak için birkaç önemli kalıcılık ve başlatma davranışı eksik:

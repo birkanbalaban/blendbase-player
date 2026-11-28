@@ -1,10 +1,10 @@
-# SonicGlass
+# BlendBase
 
-SonicGlass is a local-first desktop music player for macOS, built with Electron and the Web Audio API. It combines library management, playback controls, audio analysis, smart playlists, and a Clementine/Strawberry-inspired mood bar in one focused interface.
+BlendBase is a local-first desktop music player for macOS, built with Electron and the Web Audio API. It combines library management, playback controls, audio analysis, smart playlists, and a Clementine/Strawberry-inspired mood bar in one focused interface.
 
 > **Project status:** active beta. Local playback and library features are the current focus. Spotify and SoundCloud integrations remain experimental and are not part of the supported core workflow yet.
 
-![SonicGlass library](docs/screenshots/library.png)
+![BlendBase library](docs/screenshots/library.png)
 
 ## Highlights
 
@@ -21,9 +21,9 @@ SonicGlass is a local-first desktop music player for macOS, built with Electron 
 
 ## Library Health
 
-SonicGlass keeps track of missing files, playback failures, incomplete analysis, and missing artwork. Rescan and targeted analysis actions are available directly from the diagnostics view.
+BlendBase keeps track of missing files, playback failures, incomplete analysis, and missing artwork. Rescan and targeted analysis actions are available directly from the diagnostics view.
 
-![SonicGlass Library Health](docs/screenshots/library-health.png)
+![BlendBase Library Health](docs/screenshots/library-health.png)
 
 ## Getting Started
 
@@ -34,8 +34,8 @@ Requirements:
 - macOS for the packaged desktop build
 
 ```bash
-git clone https://github.com/birkanbalaban/SonicGlass.git
-cd SonicGlass
+git clone https://github.com/birkanbalaban/blendbase-player.git
+cd blendbase-player
 npm install
 npm start
 ```
@@ -61,7 +61,7 @@ Local unsigned builds are supported. Public macOS distribution requires an Apple
 
 The UI and playback orchestration live in Electron. Audio analysis runs in a Web Worker, while playlist rules, queue behavior, preload policy, playback recovery, persistence, and library diagnostics are separated into small testable modules.
 
-SonicGlass currently uses two `HTMLAudioElement` channels for crossfade and preload transitions. This reduces audible gaps but does not claim sample-accurate gapless playback.
+BlendBase currently uses two `HTMLAudioElement` channels for crossfade and preload transitions. This reduces audible gaps but does not claim sample-accurate gapless playback.
 
 ## Privacy
 

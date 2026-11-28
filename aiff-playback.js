@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassAiffPlayback = api;
+  else root.BlendBaseAiffPlayback = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function isAiff(name) {
     return /\.(aiff|aif)$/i.test(String(name || ''));

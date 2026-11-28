@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassOAuthRedirect = api;
+  else root.BlendBaseOAuthRedirect = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const SPOTIFY_REDIRECT = 'http://127.0.0.1:8888/callback';
   const LEGACY_SPOTIFY_REDIRECT = 'http://localhost:8888/callback';

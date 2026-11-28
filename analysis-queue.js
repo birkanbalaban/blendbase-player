@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassAnalysisQueue = api;
+  else root.BlendBaseAnalysisQueue = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function create(run, isComplete = () => false) {
     const pending = [];

@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassPlaybackError = api;
+  else root.BlendBasePlaybackError = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function isCurrent(eventTrackId, loadedTrackId) {
     return Boolean(eventTrackId && loadedTrackId && eventTrackId === loadedTrackId);

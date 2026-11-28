@@ -1,9 +1,9 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassDataBackup = api;
+  else root.BlendBaseDataBackup = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  const FORMAT = 'sonicglass-data-backup';
+  const FORMAT = 'blendbase-data-backup';
   const VERSION = 1;
   const MAX_BYTES = 32 * 1024 * 1024;
   const STORAGE_KEYS = Object.freeze([
@@ -59,7 +59,7 @@
     let value;
     try { value = JSON.parse(text); }
     catch (_) { throw new Error('Backup file is not valid JSON'); }
-    if (!value || value.format !== FORMAT || value.version !== VERSION) throw new Error('Unsupported SonicGlass backup');
+    if (!value || value.format !== FORMAT || value.version !== VERSION) throw new Error('Unsupported BlendBase backup');
     if (!value.entries || typeof value.entries !== 'object' || Array.isArray(value.entries)) throw new Error('Backup data is missing');
 
     const entries = {};

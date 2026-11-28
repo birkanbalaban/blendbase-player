@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassTokens = api;
+  else root.BlendBaseTokens = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function fromResponse(response, previous = {}, now = Date.now()) {
     if (!response?.access_token) throw new Error('Token response is missing access_token');

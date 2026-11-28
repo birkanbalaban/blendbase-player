@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassLibraryState = api;
+  else root.BlendBaseLibraryState = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const FAVORITES_KEY = 'sg_favorites_v1';
   const HISTORY_KEY = 'sg_history_v1';

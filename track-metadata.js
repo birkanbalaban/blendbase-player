@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassTrackMetadata = api;
+  else root.BlendBaseTrackMetadata = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const STORAGE_KEY = 'sg_track_metadata_v1';
   const FIELDS = ['title', 'artist', 'album', 'year', 'genre', 'trackNumber'];

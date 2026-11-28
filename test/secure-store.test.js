@@ -6,7 +6,7 @@ const path = require('node:path');
 const { createSecureStore, isAllowedKey } = require('../secure-store');
 
 function withTempStore(run) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'sonicglass-secure-store-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'blendbase-secure-store-'));
   const file = path.join(directory, 'secure-store.json');
   try { return run(file, directory); }
   finally { fs.rmSync(directory, { recursive: true, force: true }); }

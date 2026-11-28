@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassSmartPlaylist = api;
+  else root.BlendBaseSmartPlaylist = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const FIELDS = Object.freeze(['title','artist','album','genre','year','duration','bpm','key','favorite','source','playCount','skipCount','lastPlayed','dateAdded']);
   const OPERATORS = Object.freeze(['equals','contains','greater','less','between','before','after']);

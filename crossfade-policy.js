@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassCrossfade = api;
+  else root.BlendBaseCrossfade = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function isEnabled(transitionMode, settings) {
     if (transitionMode === 'auto') return Boolean(settings?.crossfade);

@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassNetwork = api;
+  else root.BlendBaseNetwork = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   async function fetchWithTimeout(fetchImpl, input, init = {}, timeoutMs = 15000) {
     if (typeof fetchImpl !== 'function') throw new TypeError('fetch implementation is required');

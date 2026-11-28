@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassRequestGate = api;
+  else root.BlendBaseRequestGate = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function create() {
     let current = 0;

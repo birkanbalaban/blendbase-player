@@ -1,7 +1,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.SonicGlassPlaylistFile = api;
+  else root.BlendBasePlaylistFile = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   function normalizePath(value) {
     let path = String(value || '').trim();
